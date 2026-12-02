@@ -1635,8 +1635,10 @@ async function runBT(){
     if(c.length<KWF.WARM+H+50)throw new Error(`Zu wenig Kerzen in diesem Zeitraum (${c.length}). Gab es ${pretty(sym)} da schon?`);
     info.textContent='KI rechnet …';await new Promise(r=>setTimeout(r,20));if(run!==BT.run)return;
     const r=simulate(c,m,tf,aiStock(sym)),si=seenInfo(m,mcls(sym),tf,r.from,r.to);
+    const req0=!st&&$('#btFrom').value?Date.parse($('#btFrom').value+'T00:00:00Z'):null,late=req0&&r.from-req0>2*864e5;
     BT.res=Object.assign(r,si,{sym,tf,H});BT.c=c;
     info.innerHTML=`<b>${esc(pretty(sym))}</b> · ${TF_LABEL[tf]}-Kerzen · ${dfFull.format(r.from)} – ${dfFull.format(r.to)} · Horizont ${H} Kerzen<br>`+
+      (late?`<b class="dn">Hinweis:</b> Für ${esc(pretty(sym))} gibt es erst Kurse ab ${dfDate.format(r.from)}, deshalb beginnt der Test dort statt am gewählten Datum.<br>`:'')+
       (si.overlap?`<b class="dn">Achtung:</b> <b>Dieser Zeitraum lag (teilweise) in den Trainingsdaten</b> der KI (${dfDate.format(si.lo)} – ${dfDate.format(si.hi)}). Das Ergebnis ist deshalb zu optimistisch. Ehrlich ist nur ein Zeitraum davor oder nach ${dfDate.format(m.valEnd*1000-864e5)}.`
         :'<b class="up">Ehrlicher Test:</b> Diese Kerzen hat die KI beim Training nie gesehen.');
     const st2=[['KI-Trades ('+FREQ[AI.freq]+', Risiko '+AI_PROF[AI.prof].name+')',sign(r.strat*100)+' %',r.strat],['Take-Profit · Stop-Loss · Zeit/Gegensignal',`${r.nTp} · ${r.nSl} · ${r.nTime}`],['Ø Hebel',r.trades?r.avgLev.toFixed(1).replace('.',',')+'x':'–'],['Nur Kaufen & Halten',sign(r.bh*100)+' %',r.bh],['Trefferquote',pct(r.acc),r.acc-r.base],['Immer gleich raten',pct(r.base)],
@@ -1675,6 +1677,9 @@ $('#btClose').onclick=()=>{$('#bt').hidden=true;};
 $('#bt').addEventListener('click',e=>{if(e.target.id==='bt')$('#bt').hidden=true;const b=e.target.closest('#btPre button');
   if(b){if(b.dataset.d){$('#btFrom').value=b.dataset.d;}else{const d=new Date(Date.now()-TF[$('#btTf').value]*(+$('#btN').value+300));$('#btFrom').value=d.toISOString().slice(0,10);}runBT();}});
 $('#btRun').onclick=runBT;
+// Einstellungen geändert -> altes Ergebnis sofort als veraltet markieren und automatisch neu testen
+let btT;for(const id of ['#btFrom','#btTf','#btN','#btH'])$(id).addEventListener('change',()=>{BT.run++;BT.res=null;drawBT();$('#btStats').innerHTML='';
+  $('#btInfo').textContent='Einstellungen geändert – teste neu …';clearTimeout(btT);btT=setTimeout(runBT,450);});
 window.addEventListener('resize',()=>drawBT());
 
 /* ================= UI ================= */
