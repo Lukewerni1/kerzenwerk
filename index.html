@@ -121,12 +121,39 @@ td a:hover{color:#b7a8ff}
 .reset button{background:#232937}
 #toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);background:#222838;border:1px solid #333b50;padding:10px 16px;border-radius:10px;opacity:0;transition:.25s;pointer-events:none;z-index:9;box-shadow:0 10px 30px rgba(0,0,0,.5);max-width:90vw}
 #toast.show{opacity:1;transform:translate(-50%,0)}
+#aiBadge{position:absolute;right:92px;top:8px;padding:5px 10px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer;background:#1a1f2b;border:1px solid #2e3547;font-variant-numeric:tabular-nums;z-index:2}
+#aiBadge.buy{background:rgba(61,220,151,.15);border-color:rgba(61,220,151,.5);color:var(--up)}
+#aiBadge.sell{background:rgba(255,92,122,.15);border-color:rgba(255,92,122,.5);color:var(--down)}
+#ai{flex:1;overflow-y:auto;min-height:0;padding:12px 14px;font-size:12px;line-height:1.5}
+.sigcard{border-radius:12px;padding:12px 14px;background:#1a1f2b;border:1px solid #2e3547}
+.sigcard.buy{background:linear-gradient(135deg,rgba(61,220,151,.2),rgba(61,220,151,.04));border-color:rgba(61,220,151,.45)}
+.sigcard.sell{background:linear-gradient(135deg,rgba(255,92,122,.2),rgba(255,92,122,.04));border-color:rgba(255,92,122,.45)}
+.sigcard .big{font-size:26px;font-weight:800;letter-spacing:.5px;margin:2px 0 4px}
+.sigcard.buy .big{color:var(--up)}.sigcard.sell .big{color:var(--down)}
+.lbl{color:var(--muted);font-size:11px}
+.pbar{position:relative;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--down),#3a4152 50%,var(--up));margin:10px 0 4px}
+.pbar i{position:absolute;top:-4px;width:3px;height:14px;background:#fff;border-radius:2px;transform:translateX(-1px)}
+#ai h4{margin:14px 0 6px;font-size:12px}
+.kgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.kgrid div{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 9px;min-width:0}
+.kgrid span{display:block;color:var(--muted);font-size:10.5px}
+.kgrid b{font-size:14px;font-variant-numeric:tabular-nums}
+.why{margin:0;padding-left:4px;list-style:none}.why li{margin:3px 0}
+.ctl{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin-top:10px}
+.ctl label{display:flex;gap:6px;align-items:center;cursor:pointer}
+.ctl select{padding:3px 6px;font-size:12px}
+.news{padding:0;margin:0}
+.news li{list-style:none;padding:7px 0;border-top:1px solid #1d2230;display:grid;grid-template-columns:8px 1fr;gap:8px}
+.news a{color:var(--text);text-decoration:none;font-weight:500}.news a:hover{color:#b7a8ff}
+.dot{width:8px;height:8px;border-radius:50%;margin-top:5px;display:block}
+.disc{color:var(--muted);font-size:11px;margin-top:12px;line-height:1.5}
+.prog{height:6px;background:var(--panel2);border-radius:3px;overflow:hidden;margin:8px 0}.prog i{display:block;height:100%;background:var(--accent);transition:width .2s}
 @media(max-width:900px){
   html,body{overflow:auto;height:auto}
   #app{display:block;height:auto}
   #main{height:62vh}
   aside{border-left:0;border-top:1px solid var(--line)}
-  #wl,#ob{max-height:420px}
+  #wl,#ob,#ai{max-height:520px}
   #bottom{height:auto;min-height:240px}
   #bottom .bp{max-height:360px}
   .acct{grid-template-columns:1fr}
@@ -175,6 +202,7 @@ td a:hover{color:#b7a8ff}
   <div id="main">
     <canvas id="chart"></canvas>
     <div id="legend"></div>
+    <div id="aiBadge" hidden></div>
     <div id="help" hidden>
       <h3>Bedienung</h3>
       <b>Mausrad</b> Zoom · <b>Ziehen</b> verschieben · <b>Doppelklick</b> Ansicht zurücksetzen<br>
@@ -207,9 +235,10 @@ td a:hover{color:#b7a8ff}
       </div>
       <div class="info">Verfügbar: <b id="avail">–</b></div>
     </section>
-    <div class="tabs" id="stabs"><button data-tab="wl" class="active">Watchlist</button><button data-tab="ob">Orderbuch</button></div>
+    <div class="tabs" id="stabs"><button data-tab="wl" class="active">Watchlist</button><button data-tab="ob">Orderbuch</button><button data-tab="ai">🤖 KI-Signal</button></div>
     <div id="wl"></div>
     <div id="ob" hidden></div>
+    <div id="ai" hidden></div>
   </aside>
 
   <section id="bottom">
@@ -385,22 +414,22 @@ function placeOrder(side){
   }
   saveAcct();pfDirty=true;renderPortfolio(true);req();
 }
-function openPos(sym,side,price,margin,lev,tp,sl,reserved){
+function openPos(sym,side,price,margin,lev,tp,sl,reserved,ai){
   const notional=margin*lev, qty=notional/price, fee=notional*FEE;
   if(!reserved) T.bal-=margin;
   T.bal-=fee;
-  T.pos.push({id:T.seq++,sym,side,qty,entry:price,lev,margin,tp,sl,liq:price*(1-side*0.95/lev),t:Date.now(),fee});
-  toast(`✅ ${side>0?'Long':'Short'} eröffnet: ${fmtQty(qty)} ${base(sym)} @ ${fmtP(price)} (${lev}x)`);beep(side>0?880:520,.25);
+  T.pos.push({id:T.seq++,sym,side,qty,entry:price,lev,margin,tp,sl,liq:price*(1-side*0.95/lev),t:Date.now(),fee,ai:!!ai});
+  toast(`${ai?'🤖 KI: ':'✅ '}${side>0?'Long':'Short'} eröffnet: ${fmtQty(qty)} ${base(sym)} @ ${fmtP(price)} (${lev}x)`);beep(side>0?880:520,.25);
   T.eq.push([Date.now(),equity()]);
 }
-const REASON={man:'Manuell',tp:'Take-Profit',sl:'Stop-Loss',liq:'Liquidation'};
+const REASON={man:'Manuell',tp:'Take-Profit',sl:'Stop-Loss',liq:'Liquidation',ai:'KI-Signal'};
 function closePos(id,price,reason){
   const i=T.pos.findIndex(p=>p.id===id);if(i<0)return;const p=T.pos[i];
   const pnl=upnl(p,price), fee=p.qty*price*FEE;
   const back=reason==='liq'?0:Math.max(0,p.margin+pnl-fee);
   T.bal+=back;T.pos.splice(i,1);
   const net=back-p.margin-p.fee;
-  T.hist.unshift({sym:p.sym,side:p.side,qty:p.qty,entry:p.entry,exit:price,lev:p.lev,margin:p.margin,t:p.t,tc:Date.now(),pnl:net,reason});
+  T.hist.unshift({ai:p.ai,sym:p.sym,side:p.side,qty:p.qty,entry:p.entry,exit:price,lev:p.lev,margin:p.margin,t:p.t,tc:Date.now(),pnl:net,reason});
   if(T.hist.length>300)T.hist.length=300;
   T.eq.push([Date.now(),equity()]);if(T.eq.length>1000)T.eq.splice(1,T.eq.length-1000);
   const msg=`${REASON[reason]}: ${p.side>0?'Long':'Short'} ${pretty(p.sym)} geschlossen · ${sign(net)} USDT`;
@@ -445,7 +474,7 @@ function renderPos(){
     el.dataset.key=key;
     if(!T.pos.length){el.innerHTML='<div class="empty">Keine offenen Positionen.<br>Wähle rechts Einsatz & Hebel und klicke <b class="up">Kaufen / Long</b> (du setzt auf steigende Kurse) oder <b class="dn">Verkaufen / Short</b> (fallende Kurse). Alles mit Spielgeld.</div>';return;}
     el.innerHTML=`<table><thead><tr><th>Symbol</th><th>Seite</th><th>Größe</th><th>Einstieg</th><th>Kurs</th><th>Liq.-Preis</th><th>Einsatz</th><th>Take-Profit</th><th>Stop-Loss</th><th>G/V (USDT)</th><th>ROE</th><th></th></tr></thead><tbody>${
-      T.pos.map(p=>`<tr data-id="${p.id}"><td><a data-s="${p.sym}">${pretty(p.sym)}</a><span class="tag">${p.lev}x</span></td>
+      T.pos.map(p=>`<tr data-id="${p.id}"><td><a data-s="${p.sym}">${pretty(p.sym)}</a><span class="tag">${p.lev}x</span>${p.ai?'<span class="tag" style="color:#b7a8ff">KI</span>':''}</td>
       <td class="${p.side>0?'up':'dn'}">${p.side>0?'Long':'Short'}</td><td>${fmtQty(p.qty)} ${base(p.sym)}</td><td>${fmtP(p.entry)}</td>
       <td class="mk"></td><td style="color:${C.liq}">${fmtP(p.liq)}</td><td>${money(p.margin)}</td>
       <td><input class="tp" type="number" step="any" value="${p.tp??''}" placeholder="–"></td><td><input class="sl" type="number" step="any" value="${p.sl??''}" placeholder="–"></td>
@@ -485,7 +514,7 @@ function renderHist(){
   const el=$('#bhist');
   if(!T.hist.length){el.innerHTML='<div class="empty">Noch keine abgeschlossenen Trades.</div>';return;}
   el.innerHTML=`<table><thead><tr><th>Geschlossen</th><th>Symbol</th><th>Seite</th><th>Größe</th><th>Einstieg</th><th>Ausstieg</th><th>Hebel</th><th>Grund</th><th>Dauer</th><th>G/V netto</th></tr></thead><tbody>${
-    T.hist.map(h=>`<tr><td class="mut">${dfFullS.format(h.tc)}</td><td><a data-s="${h.sym}">${pretty(h.sym)}</a></td><td class="${h.side>0?'up':'dn'}">${h.side>0?'Long':'Short'}</td>
+    T.hist.map(h=>`<tr><td class="mut">${dfFullS.format(h.tc)}</td><td><a data-s="${h.sym}">${pretty(h.sym)}</a>${h.ai?'<span class="tag" style="color:#b7a8ff">KI</span>':''}</td><td class="${h.side>0?'up':'dn'}">${h.side>0?'Long':'Short'}</td>
     <td>${fmtQty(h.qty)}</td><td>${fmtP(h.entry)}</td><td>${fmtP(h.exit)}</td><td>${h.lev}x</td><td>${REASON[h.reason]}</td><td class="mut">${fmtDur(h.tc-h.t)}</td>
     <td class="${h.pnl>=0?'up':'dn'}"><b>${sign(h.pnl)}</b> (${sign(h.pnl/h.margin*100,1)} %)</td></tr>`).join('')}</tbody></table>`;
 }
@@ -670,6 +699,12 @@ function draw(){
     if(buy){ctx.moveTo(x,y-6);ctx.lineTo(x-5,y+3);ctx.lineTo(x+5,y+3);}else{ctx.moveTo(x,y+6);ctx.lineTo(x-5,y-3);ctx.lineTo(x+5,y-3);}ctx.fill();};
   for(const p of T.pos)if(p.sym===S.symbol)mark(p.t,p.entry,p.side>0);
   for(const h of T.hist.slice(0,100))if(h.sym===S.symbol){mark(h.t,h.entry,h.side>0);mark(h.tc,h.exit,h.side<0);}
+  if(AI.show&&AI.model&&AI.model.sym===S.symbol&&AI.model.tf===S.interval){
+    const aiMark=(m,live)=>{const i=Math.round(tIdx(m.t));if(i<from||i>to||!src[i])return;const x=xOf(i),k=src[i],buy=m.side>0;
+      const y=buy?yOf(k.l)+(live?30:24):yOf(k.h)-(live?30:24);ctx.fillStyle=buy?C.up:C.down;ctx.strokeStyle='#0d1016';ctx.lineWidth=1;
+      ctx.beginPath();ctx.moveTo(x,y-6);ctx.lineTo(x+6,y);ctx.lineTo(x,y+6);ctx.lineTo(x-6,y);ctx.closePath();ctx.fill();ctx.stroke();
+      if(live||bw>=6){ctx.font='700 9px system-ui';ctx.textAlign='center';ctx.fillStyle=buy?C.up:C.down;ctx.fillText('KI',x,buy?y+14:y-14);ctx.font='11px system-ui,"Segoe UI",sans-serif';}};
+    for(const m of AI.marks)aiMark(m,false);for(const m of AI.live)aiMark(m,true);}
   ctx.restore();
 
   // ---- Unter-Fenster (RSI, MACD) ----
@@ -837,6 +872,7 @@ async function loadSymbol(prev){
   }
   S.drawings=store.get('draw_'+S.symbol,[]);
   recalc();resetView();updateHeader();tickTrade(S.symbol,priceOf(S.symbol));renderPortfolio(true);req();
+  aiReset();scoreNews();aiTrain();
 }
 
 function openKlineWS(gen){
@@ -859,7 +895,7 @@ async function resync(gen){
     recalc();req();}catch{}
 }
 function onKline(k){
-  const c=S.candles,last=c[c.length-1];if(!last)return;
+  const c=S.candles,last=c[c.length-1];if(!last)return;let newCandle=false;
   if(k.t===last.t)Object.assign(last,k);
   else if(k.t>last.t){
     // Lücken (z. B. 1s-Kerzen ohne Handel) mit flachen Kerzen auffüllen
@@ -868,9 +904,10 @@ function onKline(k){
     for(let j=1;j<=Math.min(gap,120);j++){c.push({t:last.t+j*ms,o:last.c,h:last.c,l:last.c,c:last.c,v:0});if(follow)S.scrollEnd++;}
     c.push(k);if(follow)S.scrollEnd+=1;
     if(c.length>5000){const cut=c.length-4000;c.splice(0,cut);S.scrollEnd-=cut;}
+    newCandle=true;
   }
   else return;
-  recalc();checkAlerts(k.c);tickTrade(S.symbol,k.c);
+  recalc();checkAlerts(k.c);tickTrade(S.symbol,k.c);if(newCandle)aiOnNewCandle();
   if(S.mode==='demo'&&S.tickers[S.symbol]){S.tickers[S.symbol].c=k.c;updateRow(S.symbol);}
   updateHeader();req();
 }
@@ -1006,6 +1043,216 @@ function updateHeader(){
   document.title=`${fmt(price)} ${pretty(S.symbol)} – Kerzenwerk`;
 }
 
+/* ================= KI-Signal (lernt aus Kursdaten + News) ================= */
+const FEAT_NAMES=['Rendite letzte Kerze','Rendite 3 Kerzen','Rendite 5 Kerzen','Rendite 10 Kerzen','Rendite 20 Kerzen','RSI','MACD-Histogramm','Position im Bollinger-Band','Abstand zu MA 20','Abstand zu MA 50','Volatilität','Volumen vs. Durchschnitt','Kerzenkörper','oberer Docht','unterer Docht','Kerzenspanne'];
+const AI={H:store.get('aiH',5),auto:store.get('aiAuto',false),show:store.get('aiShow',true),state:'idle',progress:0,run:0,
+  model:null,test:null,marks:[],live:[],pred:null,lastSig:null,news:[],newsScore:0,newsRel:0,fng:null,fngTilt:0,hist:null,histKey:'',newSince:0,err:''};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const sigm=z=>1/(1+Math.exp(-Math.max(-30,Math.min(30,z))));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+
+function buildFeat(c){
+  const n=c.length,cl=c.map(k=>k.c),vol=c.map(k=>k.v);
+  const r=rsi(cl,14),e12=ema(cl,12),e26=ema(cl,26),mac=cl.map((_,i)=>e12[i]!=null&&e26[i]!=null?e12[i]-e26[i]:null),sg=ema(mac,9);
+  const bb=boll(cl,20,2),m20=sma(cl,20),m50=sma(cl,50),vs=sma(vol,20),lr1=cl.map((v,i)=>i?Math.log(v/cl[i-1]):0);
+  const X=new Array(n).fill(null);
+  for(let i=60;i<n;i++){
+    const k=c[i],rng=(k.h-k.l)||1e-12,bw=(bb.u[i]-bb.l[i])||1e-12;
+    let m=0;for(let j=i-19;j<=i;j++)m+=lr1[j];m/=20;let sd=0;for(let j=i-19;j<=i;j++)sd+=(lr1[j]-m)**2;sd=Math.sqrt(sd/20);
+    X[i]=[lr1[i],Math.log(cl[i]/cl[i-3]),Math.log(cl[i]/cl[i-5]),Math.log(cl[i]/cl[i-10]),Math.log(cl[i]/cl[i-20]),
+      r[i]/100-.5,(mac[i]-(sg[i]??mac[i]))/cl[i]*100,(cl[i]-bb.l[i])/bw-.5,cl[i]/m20[i]-1,cl[i]/m50[i]-1,sd,
+      Math.log((vol[i]+1e-9)/((vs[i]||0)+1e-9)),(k.c-k.o)/rng,(k.h-Math.max(k.o,k.c))/rng,(Math.min(k.o,k.c)-k.l)/rng,rng/k.c].map(v=>isFinite(v)?v:0);
+  }
+  return X;
+}
+function dataset(c,X,H){const xs=[],ys=[],ts=[],rets=[];
+  for(let i=60;i+H<c.length;i++){if(!X[i])continue;const ret=c[i+H].c/c[i].c-1;xs.push(X[i]);ys.push(ret>0?1:0);rets.push(ret);ts.push(c[i].t);}
+  return {xs,ys,ts,rets};}
+function fitNorm(xs){const d=xs[0].length,mu=new Array(d).fill(0),sd=new Array(d).fill(0);
+  for(const x of xs)for(let j=0;j<d;j++)mu[j]+=x[j];for(let j=0;j<d;j++)mu[j]/=xs.length;
+  for(const x of xs)for(let j=0;j<d;j++)sd[j]+=(x[j]-mu[j])**2;for(let j=0;j<d;j++)sd[j]=Math.sqrt(sd[j]/xs.length)||1;return {mu,sd};}
+const applyNorm=(x,nm)=>x.map((v,j)=>{const z=(v-nm.mu[j])/nm.sd[j];return isFinite(z)?Math.max(-5,Math.min(5,z)):0;});
+
+async function trainLR(xs,ys,ep,lr,l2,onEp){
+  const d=xs[0].length,w=new Array(d).fill(0);let b=0;const idx=[...xs.keys()];
+  for(let e=0;e<ep;e++){shuffle(idx);const a=lr*(1-e/ep*0.7);
+    for(const i of idx){const x=xs[i];let z=b;for(let j=0;j<d;j++)z+=w[j]*x[j];const g=sigm(z)-ys[i];
+      for(let j=0;j<d;j++)w[j]-=a*(g*x[j]+l2*w[j]);b-=a*g;}
+    await onEp((e+1)/ep);}
+  return {w,b};}
+const predLR=(m,x)=>{let z=m.b;for(let j=0;j<x.length;j++)z+=m.w[j]*x[j];return sigm(z);};
+async function trainMLP(xs,ys,ep,lr,hN,onEp){
+  const d=xs[0].length,W1=Array.from({length:hN},()=>Array.from({length:d},()=>randn()*Math.sqrt(1/d))),b1=new Array(hN).fill(0),
+    W2=Array.from({length:hN},()=>randn()*Math.sqrt(1/hN)),h=new Array(hN);let b2=0;const idx=[...xs.keys()];
+  for(let e=0;e<ep;e++){shuffle(idx);const a=lr*(1-e/ep*0.7);
+    for(const i of idx){const x=xs[i];let z=b2;
+      for(let k=0;k<hN;k++){let s=b1[k];const wk=W1[k];for(let j=0;j<d;j++)s+=wk[j]*x[j];h[k]=Math.tanh(s);z+=W2[k]*h[k];}
+      const g=sigm(z)-ys[i];
+      for(let k=0;k<hN;k++){const gh=g*W2[k]*(1-h[k]*h[k]);W2[k]-=a*(g*h[k]+1e-4*W2[k]);const wk=W1[k];for(let j=0;j<d;j++)wk[j]-=a*(gh*x[j]+1e-4*wk[j]);b1[k]-=a*gh;}
+      b2-=a*g;}
+    await onEp((e+1)/ep);}
+  return {W1,b1,W2,b2};}
+function predMLP(m,x){let z=m.b2;for(let k=0;k<m.W2.length;k++){let s=m.b1[k];const wk=m.W1[k];for(let j=0;j<x.length;j++)s+=wk[j]*x[j];z+=m.W2[k]*Math.tanh(s);}return sigm(z);}
+const predEns=(m,x)=>(predLR(m.lr,x)+predMLP(m.mlp,x))/2;
+function quant(arr,q){const s=[...arr].sort((a,b)=>a-b);return s[Math.min(s.length-1,Math.max(0,Math.floor(q*(s.length-1))))];}
+function thresholds(preds){return {buy:Math.max(.505,quant(preds,.8)),sell:Math.min(.495,quant(preds,.2))};}
+
+async function aiTrain(){
+  const run=++AI.run,gen=loadGen,sym=S.symbol,tf=S.interval,H=AI.H;
+  AI.state='training';AI.progress=0;AI.err='';renderAI();
+  const step=(b,s)=>async f=>{AI.progress=b+s*f;renderAIProgress();await sleep(0);if(run!==AI.run||gen!==loadGen)throw new Error('abgebrochen');};
+  try{
+    // 1) Historische Kerzen nachladen (bis zu 3.000 zusätzlich)
+    const key=sym+'|'+tf;
+    if(AI.histKey!==key){AI.hist=[];AI.histKey=key;
+      if(S.mode==='live'){let end=S.candles[0].t-1;
+        for(let p=0;p<3;p++){try{const d=await api(`/api/v3/klines?symbol=${sym}&interval=${tf}&limit=1000&endTime=${end}`);
+          if(run!==AI.run)return;if(!d.length)break;AI.hist=d.map(parseK).concat(AI.hist);end=d[0][0]-1;AI.progress=.03*(p+1);renderAIProgress();}catch{break;}}}
+      else AI.hist=genDemo().slice(0,-1);}
+    const c=AI.hist.filter(k=>k.t<S.candles[0].t).concat(S.candles.slice(0,-1));
+    const X=buildFeat(c),ds=dataset(c,X,H);
+    if(ds.xs.length<300)throw new Error('Zu wenig Kursdaten zum Lernen');
+    // 2) Ehrlicher Test: lernen auf den ersten 75 %, prüfen auf den letzten 25 %
+    const nTr=Math.floor(ds.xs.length*.75),trX=ds.xs.slice(0,nTr-H),trY=ds.ys.slice(0,nTr-H),teX=ds.xs.slice(nTr),teY=ds.ys.slice(nTr),teR=ds.rets.slice(nTr);
+    const nm=fitNorm(trX),trN=trX.map(x=>applyNorm(x,nm)),teN=teX.map(x=>applyNorm(x,nm));
+    const m1={lr:await trainLR(trN,trY,25,.02,1e-3,step(.1,.15)),mlp:await trainMLP(trN,trY,20,.01,12,step(.25,.25))};
+    const th1=thresholds(trN.map(x=>predEns(m1,x))),tp=teN.map(x=>predEns(m1,x));
+    let ok=0,up=0,sN=0,sOk=0,eq=1,bh=1,trades=0,wins=0;
+    for(let i=0;i<tp.length;i++){const p=tp[i],y=teY[i];up+=y;if((p>.5)===(y===1))ok++;
+      const s=p>=th1.buy?1:p<=th1.sell?-1:0;if(s){sN++;if((s>0)===(y===1))sOk++;}}
+    for(let i=0;i<tp.length;i+=H){bh*=1+teR[i];const p=tp[i],s=p>=th1.buy?1:p<=th1.sell?-1:0;
+      if(s){const r=s*teR[i]-2*FEE;eq*=1+r;trades++;if(r>0)wins++;}}
+    const n=tp.length;
+    AI.test={acc:ok/n,base:Math.max(up,n-up)/n,sigAcc:sN?sOk/sN:null,cov:sN/n,strat:eq-1,bh:bh-1,trades,wins,n,from:ds.ts[nTr],to:ds.ts[ds.ts.length-1]};
+    AI.marks=[];let prev=0;
+    for(let i=0;i<tp.length;i++){const s=tp[i]>=th1.buy?1:tp[i]<=th1.sell?-1:0;if(s&&s!==prev)AI.marks.push({t:ds.ts[nTr+i],side:s});if(s)prev=s;}
+    // 3) Endgültiges Modell auf allen Daten
+    const nmA=fitNorm(ds.xs),allN=ds.xs.map(x=>applyNorm(x,nmA));
+    const m2={lr:await trainLR(allN,ds.ys,25,.02,1e-3,step(.5,.15)),mlp:await trainMLP(allN,ds.ys,20,.01,12,step(.65,.35))};
+    AI.model={...m2,norm:nmA,th:thresholds(allN.map(x=>predEns(m2,x))),sym,tf,H,n:ds.xs.length,at:Date.now()};
+    AI.state='ready';AI.newSince=0;aiPredict(true);
+  }catch(e){if(run===AI.run){AI.state='error';AI.err=e.message;}}
+  if(run===AI.run)renderAI();
+}
+function aiPredict(silent){
+  const m=AI.model;if(!m||m.sym!==S.symbol||m.tf!==S.interval)return;
+  const c=S.candles.slice(0,-1);if(c.length<70)return;
+  const X=buildFeat(c),x=X[X.length-1];if(!x)return;
+  const xn=applyNorm(x,m.norm),pm=predEns(m,xn);
+  const adj=0.04*AI.newsScore*Math.min(1,AI.newsRel/3)+0.01*AI.fngTilt;
+  const score=Math.max(0,Math.min(1,pm+adj)),sig=score>=m.th.buy?1:score<=m.th.sell?-1:0;
+  const contrib=m.lr.w.map((w,j)=>({j,v:w*xn[j],raw:x[j]})).sort((a,b)=>Math.abs(b.v)-Math.abs(a.v)).slice(0,4);
+  AI.pred={pm,score,adj,sig,contrib,t:c[c.length-1].t};
+  if(sig&&sig!==AI.lastSig){AI.live.push({t:c[c.length-1].t,side:sig});
+    if(!silent){toast(`🤖 KI-Signal ${pretty(S.symbol)}: ${sig>0?'KAUFEN':'VERKAUFEN'} (${(score*100).toFixed(1).replace('.',',')} %)`);beep(sig>0?990:440,.3);}}
+  if(sig)AI.lastSig=sig;
+  aiAutoTrade(sig);renderAI();req();
+}
+function aiAutoTrade(sig){
+  if(!AI.auto||!sig)return;const price=priceOf(S.symbol);if(!price)return;
+  const mine=T.pos.filter(p=>p.ai&&p.sym===S.symbol);if(mine.some(p=>p.side===sig))return;
+  for(const p of mine)closePos(p.id,price,'ai');
+  const margin=Math.floor(T.bal*0.1*100)/100;if(margin<1)return;
+  openPos(S.symbol,sig,price,margin,1,null,null,false,true);saveAcct();renderPortfolio(true);
+}
+function aiOnNewCandle(){AI.newSince++;if(AI.state==='ready'&&AI.newSince>=200)aiTrain();else aiPredict(false);}
+function aiReset(){AI.run++;AI.model=null;AI.pred=null;AI.test=null;AI.marks=[];AI.live=[];AI.lastSig=null;AI.state='idle';}
+
+/* ---- News & Stimmung ---- */
+const FEEDS=['https://www.coindesk.com/arc/outboundfeeds/rss/','https://cointelegraph.com/rss','https://decrypt.co/feed'];
+const POS=/\b(surge[sd]?|soar(s|ed|ing)?|rall(y|ies|ied)|gain(s|ed)?|jump(s|ed)?|ris(e|es|ing)|rose|record|all-time high|bull(ish|s)?|approv(e|es|ed|al)|adopt(s|ed|ion)?|inflows?|breakout|upgrade[sd]?|partner(s|ship)|recover(s|y|ed)?|rebound(s|ed)?|optimis(m|tic)|boost(s|ed)?|climb(s|ed)?|accumulat(e|es|ion)|buy(s|ing)?|outperform(s|ed)?)\b/g;
+const NEG=/\b(crash(es|ed)?|plunge[sd]?|drop(s|ped)?|fall(s|ing)?|fell|slump(s|ed)?|bear(ish|s)?|hack(s|ed|er|ers)?|exploit(s|ed)?|lawsuit|sue[sd]?|ban(s|ned)?|fraud|scam|sell-?off|outflows?|liquidat(ion|ions|ed)|fears?|warn(s|ing)?|declin(e|es|ed)|dump(s|ed)?|loss(es)?|reject(s|ed)?|investigat(ion|es|ed)|bankrupt(cy)?|collaps(e|es|ed)|tumble[sd]?|sinks?|sank|underperform(s|ed)?|probe)\b/g;
+const COINW={BTC:'bitcoin|btc',ETH:'ethereum|ether|eth',SOL:'solana|sol',BNB:'bnb|binance',XRP:'xrp|ripple',DOGE:'dogecoin|doge',ADA:'cardano|ada',AVAX:'avalanche|avax',LINK:'chainlink',DOT:'polkadot',LTC:'litecoin|ltc',TRX:'tron|trx'};
+function decodeText(s){const t=document.createElement('textarea');t.innerHTML=String(s||'').replace(/<[^>]*>/g,' ');return t.value.replace(/\s+/g,' ').trim();}
+async function loadNews(){
+  const all=[];
+  await Promise.all(FEEDS.map(async f=>{try{
+    const r=await fetch('https://api.rss2json.com/v1/api.json?rss_url='+encodeURIComponent(f));const j=await r.json();if(j.status!=='ok')return;
+    const src=decodeText(j.feed&&j.feed.title||'').split(/[:|–]/)[0].trim()||'News';
+    for(const it of (j.items||[]).slice(0,15)){const link=String(it.link||'');
+      all.push({title:decodeText(it.title),desc:decodeText(it.description).slice(0,400),link:link.startsWith('https://')?link:'',t:Date.parse(String(it.pubDate||'').replace(' ','T')+'Z')||Date.now(),src});}
+  }catch{}}));
+  if(all.length){all.sort((a,b)=>b.t-a.t);AI.news=all;}
+  try{const f=await (await fetch('https://api.alternative.me/fng/?limit=1')).json();const d=f.data[0];AI.fng={v:+d.value,c:String(d.value_classification)};AI.fngTilt=(AI.fng.v-50)/50;}catch{}
+  scoreNews();aiPredict(true);renderAI();
+}
+function scoreNews(){
+  const kw=new RegExp('\\b('+(COINW[base(S.symbol)]||base(S.symbol).toLowerCase())+')\\b','i');
+  let sw=0,ws=0,rel=0;
+  for(const n of AI.news){
+    const tt=n.title.toLowerCase(),dd=n.desc.toLowerCase();
+    const p=(tt.match(POS)||[]).length*2+(dd.match(POS)||[]).length,q=(tt.match(NEG)||[]).length*2+(dd.match(NEG)||[]).length;
+    n.s=(p-q)/Math.max(1,p+q);n.rel=kw.test(n.title+' '+n.desc);
+    const w=(n.rel?1:.3)*Math.exp(-Math.max(0,Date.now()-n.t)/864e5);
+    sw+=w;ws+=w*n.s;if(n.rel)rel++;
+  }
+  AI.newsScore=sw?ws/sw:0;AI.newsRel=rel;
+}
+
+/* ---- KI-Ansicht ---- */
+const pct=(v,d=1)=>(v*100).toFixed(d).replace('.',',')+' %';
+function ago(t){const m=Math.round((Date.now()-t)/6e4);return m<60?`vor ${Math.max(1,m)} Min.`:m<1440?`vor ${Math.round(m/60)} Std.`:`vor ${Math.round(m/1440)} T.`;}
+function reasonText(c){
+  const up=c.v>0,name=FEAT_NAMES[c.j];let val='';
+  if(c.j===5)val=` (${(c.raw*100+50).toFixed(0)})`;else if(c.j<5||c.j===8||c.j===9)val=` (${sign(c.raw*100)} %)`;
+  return `<li><span class="${up?'up':'dn'}">${up?'▲':'▼'}</span> ${esc(name)}${val} – spricht für <b class="${up?'up':'dn'}">${up?'Anstieg':'Rückgang'}</b></li>`;
+}
+function renderAIProgress(){const b=$('#aiProg');if(b)b.style.width=(AI.progress*100).toFixed(0)+'%';}
+function renderAI(){
+  const badge=$('#aiBadge'),p=AI.pred;
+  badge.hidden=false;
+  if(AI.state==='training'&&!p){badge.className='';badge.textContent='🤖 KI lernt …';}
+  else if(p){badge.className=p.sig>0?'buy':p.sig<0?'sell':'';badge.textContent=`🤖 KI: ${p.sig>0?'KAUFEN':p.sig<0?'VERKAUFEN':'ABWARTEN'} · ${pct(p.score)}`;}
+  else badge.hidden=true;
+  const el=$('#ai');if(el.hidden)return;
+  const hor=fmtDur(AI.H*TF[S.interval]);let h='';
+  if(AI.state==='training')h+=`<div class="sigcard"><div class="lbl">KI wird trainiert · ${esc(pretty(S.symbol))} · ${TF_LABEL[S.interval]}</div><div class="big" style="font-size:18px">Lernt aus Kursdaten …</div><div class="prog"><i id="aiProg" style="width:${(AI.progress*100).toFixed(0)}%"></i></div><div class="lbl">Lädt bis zu 4.000 Kerzen, trainiert ein neuronales Netz und ein statistisches Modell und testet beide ehrlich.</div></div>`;
+  if(AI.state==='error')h+=`<div class="sigcard"><div class="big" style="font-size:16px">Training fehlgeschlagen</div><div class="lbl">${esc(AI.err)}</div></div>`;
+  if(p&&AI.state!=='training'){
+    const cls=p.sig>0?'buy':p.sig<0?'sell':'',word=p.sig>0?'KAUFEN':p.sig<0?'VERKAUFEN':'ABWARTEN';
+    h+=`<div class="sigcard ${cls}"><div class="lbl">KI-Signal · ${esc(pretty(S.symbol))} · ${TF_LABEL[S.interval]}-Kerzen</div><div class="big">${word}</div>
+      <div class="lbl">Geschätzte Wahrscheinlichkeit für <b>steigende Kurse</b> in den nächsten ${AI.H} Kerzen (≈ ${hor}): <b style="color:var(--text)">${pct(p.score)}</b></div>
+      <div class="pbar"><i style="left:${(p.score*100).toFixed(1)}%"></i></div>
+      <div class="lbl" style="display:flex;justify-content:space-between"><span>Verkaufen ≤ ${pct(AI.model.th.sell)}</span><span>Kaufen ≥ ${pct(AI.model.th.buy)}</span></div></div>
+      <div class="kgrid" style="margin-top:10px">
+        <div><span>Chart-Modell</span><b>${pct(p.pm)}</b></div>
+        <div><span>News-Stimmung (${AI.newsRel} zu ${esc(base(S.symbol))})</span><b class="${AI.newsScore>=0?'up':'dn'}">${sign(AI.newsScore)}</b></div>
+        <div><span>Fear & Greed Index</span><b>${AI.fng?AI.fng.v+' · '+esc(AI.fng.c):'–'}</b></div>
+        <div><span>Einfluss News + Stimmung</span><b>${sign(p.adj*100)} Pkt.</b></div></div>
+      <h4>Warum?</h4><ul class="why">${p.contrib.map(reasonText).join('')}</ul>`;
+  }
+  if(AI.test&&AI.state!=='training'){const t=AI.test;
+    h+=`<h4>Ehrlicher Test auf ungesehenen Daten</h4>
+      <div class="kgrid">
+        <div><span>Trefferquote (alle Kerzen)</span><b class="${t.acc>t.base?'up':'dn'}">${pct(t.acc)}</b></div>
+        <div><span>Immer gleich raten</span><b>${pct(t.base)}</b></div>
+        <div><span>Trefferquote bei Signalen</span><b class="${(t.sigAcc??0)>.5?'up':'dn'}">${t.sigAcc==null?'–':pct(t.sigAcc)}</b></div>
+        <div><span>Signal-Häufigkeit</span><b>${pct(t.cov,0)}</b></div>
+        <div><span>KI-Strategie (${t.trades} Trades, inkl. Gebühren)</span><b class="${t.strat>=0?'up':'dn'}">${sign(t.strat*100)} %</b></div>
+        <div><span>Nur Kaufen & Halten</span><b class="${t.bh>=0?'up':'dn'}">${sign(t.bh*100)} %</b></div></div>
+      <div class="lbl" style="margin-top:6px">Getestet auf ${t.n.toLocaleString('de-DE')} Kerzen (${dfFull.format(t.from)} – ${dfFull.format(t.to)}), die das Modell beim Lernen nicht gesehen hat. ${t.acc>t.base+0.01?'Das Modell war hier etwas besser als Raten.':'Das Modell war hier <b>nicht</b> besser als Raten. Signale mit Vorsicht behandeln.'}</div>`;}
+  const aiH=T.hist.filter(x=>x.ai),aiPnl=aiH.reduce((s,x)=>s+x.pnl,0);
+  h+=`<div class="ctl"><label>Horizont <select id="aiH">${[3,5,10,20].map(v=>`<option value="${v}"${v===AI.H?' selected':''}>${v} Kerzen</option>`).join('')}</select></label>
+      <button id="aiRetrain" class="mini">↻ Neu trainieren</button></div>
+    <div class="ctl"><label><input type="checkbox" id="aiShow"${AI.show?' checked':''}> Signale im Chart</label>
+      <label><input type="checkbox" id="aiAuto"${AI.auto?' checked':''}> KI handelt selbst (Spielgeld, 10 % pro Trade)</label></div>
+    ${aiH.length||T.pos.some(x=>x.ai)?`<div class="lbl" style="margin-top:6px">KI-Trades bisher: ${aiH.length} abgeschlossen · G/V <b class="${aiPnl>=0?'up':'dn'}">${sign(aiPnl)} USDT</b> · offen: ${T.pos.filter(x=>x.ai).length}</div>`:''}
+    <h4>News <span class="mut" style="font-weight:400">· CoinDesk, Cointelegraph, Decrypt</span></h4>`;
+  if(!AI.news.length)h+='<div class="lbl">Lade News …</div>';
+  else{const list=[...AI.news].sort((a,b)=>(b.rel-a.rel)||(b.t-a.t)).slice(0,25);
+    h+=`<ul class="news">${list.map(n=>`<li><i class="dot" style="background:${n.s>.15?C.up:n.s<-.15?C.down:'#5b6375'}"></i><div>${n.link?`<a href="${esc(n.link)}" target="_blank" rel="noopener">${esc(n.title)}</a>`:esc(n.title)}<div class="lbl">${esc(n.src)} · ${ago(n.t)}${n.rel?` · <b style="color:#b7a8ff">${esc(base(S.symbol))}</b>`:''}</div></div></li>`).join('')}</ul>`;}
+  h+=`<p class="disc">⚠️ Keine Anlageberatung. Niemand kann Kurse zuverlässig vorhersagen, auch keine KI. Der Test oben zeigt dir ehrlich, wie gut sie in der Vergangenheit war. Teste sie mit Spielgeld, bevor du ihr vertraust.</p>`;
+  el.innerHTML=h;
+}
+$('#ai').addEventListener('change',e=>{
+  if(e.target.id==='aiH'){AI.H=+e.target.value;store.set('aiH',AI.H);aiReset();aiTrain();}
+  if(e.target.id==='aiShow'){AI.show=e.target.checked;store.set('aiShow',AI.show);req();}
+  if(e.target.id==='aiAuto'){AI.auto=e.target.checked;store.set('aiAuto',AI.auto);toast(AI.auto?'🤖 KI handelt jetzt selbst mit Spielgeld (10 % pro Trade, 1x)':'KI-Autotrading aus');if(AI.auto&&AI.pred)aiAutoTrade(AI.pred.sig);}
+});
+$('#ai').addEventListener('click',e=>{if(e.target.id==='aiRetrain'){aiReset();aiTrain();}});
+$('#aiBadge').addEventListener('click',()=>showSTab('ai'));
+
 /* ================= UI ================= */
 function setSymbol(s,silent){
   const prev=S.symbol;S.symbol=s;store.set('sym',s);$('#sym').value=s;lastHeaderPrice=0;
@@ -1018,6 +1265,11 @@ function setOType(t){
   $('#rowPrice').hidden=t==='market';
   if(t!=='market'&&!$('#oPrice').value){const p=priceOf(S.symbol);if(p)$('#oPrice').value=+p.toFixed(decimals(p));}
   updateTicketInfo();
+}
+function showSTab(t){
+  $$('#stabs [data-tab]').forEach(x=>x.classList.toggle('active',x.dataset.tab===t));
+  for(const k of ['wl','ob','ai'])$('#'+k).hidden=k!==t;
+  renderBook();renderAI();
 }
 function showBTab(t){
   bTab=t;$$('#btabs [data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));
@@ -1065,8 +1317,7 @@ function buildUI(){
   $('#sell').onclick=()=>placeOrder(-1);
 
   // Tabs
-  $$('#stabs [data-tab]').forEach(b=>b.onclick=()=>{$$('#stabs [data-tab]').forEach(x=>x.classList.toggle('active',x===b));
-    $('#wl').hidden=b.dataset.tab!=='wl';$('#ob').hidden=b.dataset.tab!=='ob';renderBook();});
+  $$('#stabs [data-tab]').forEach(b=>b.onclick=()=>showSTab(b.dataset.tab));
   $$('#btabs [data-tab]').forEach(b=>b.onclick=()=>showBTab(b.dataset.tab));
   $('#collapse').onclick=()=>{const c=$('#bottom').classList.toggle('collapsed');$('#collapse').textContent=c?'▴':'▾';};
   $('#acctChip').onclick=()=>showBTab('acct');
@@ -1079,7 +1330,7 @@ function buildUI(){
   $('#startCap').value=T.start;
 }
 
-buildUI();buildWatch();loadSymbol();initTickers();renderPortfolio(true);
+buildUI();buildWatch();loadSymbol();initTickers();renderPortfolio(true);loadNews();setInterval(loadNews,10*6e4);
 setInterval(req,1000);                                   // Countdown
 setInterval(()=>{if(S.type==='line'||S.type==='area')req();},60); // Puls
 setInterval(()=>renderPortfolio(false),500);             // Live-G/V
