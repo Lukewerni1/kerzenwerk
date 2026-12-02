@@ -148,7 +148,31 @@ td a:hover{color:#b7a8ff}
 .dot{width:8px;height:8px;border-radius:50%;margin-top:5px;display:block}
 .disc{color:var(--muted);font-size:11px;margin-top:12px;line-height:1.5}
 .prog{height:6px;background:var(--panel2);border-radius:3px;overflow:hidden;margin:8px 0}.prog i{display:block;height:100%;background:var(--accent);transition:width .2s}
+.mk{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:8px 10px 6px;position:sticky;top:0;background:var(--panel);z-index:1}
+.mk button{font-size:12px;padding:5px}
+.mk button.active{background:#262d3d;color:#fff;border-color:transparent}
+.row .sy{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#tfs button:disabled{opacity:.3;cursor:not-allowed}
+.rtab{overflow-x:auto}.rtab table{font-size:11px}.rtab th{position:static;padding:4px 5px;background:none}.rtab td{padding:4px 5px}
+.rtab tr.cur td{background:rgba(124,92,255,.16)}
+.btbtn{width:100%;margin-top:10px;padding:9px;font-weight:600;background:rgba(124,92,255,.18);border-color:rgba(124,92,255,.5);color:#d6ccff}
+.btbtn:hover{background:rgba(124,92,255,.3)}
+#bt{position:fixed;inset:0;background:rgba(5,7,12,.72);z-index:20;display:flex;align-items:center;justify-content:center;padding:20px}
+#bt[hidden]{display:none}
+.btbox{background:var(--panel);border:1px solid var(--line);border-radius:14px;width:min(1100px,100%);max-height:100%;overflow:auto;padding:16px 18px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.bthead{display:flex;justify-content:space-between;align-items:center;font-size:15px;margin-bottom:12px}
+.btctl{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:12px;color:var(--muted)}
+.btctl label{display:flex;gap:6px;align-items:center}
+.btctl select,.btctl input{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:7px;padding:5px 8px;font:inherit;color-scheme:dark}
+#btPre{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+#btInfo{margin:6px 0 10px;line-height:1.6;font-size:12px}
+.btcv{position:relative;height:380px;background:var(--panel2);border:1px solid var(--line);border-radius:10px}
+.btcv canvas{position:absolute;inset:0;width:100%;height:100%}
+#btStats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}
+#btStats div{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 9px}
+#btStats span{display:block;color:var(--muted);font-size:10.5px}#btStats b{font-size:15px;font-variant-numeric:tabular-nums}
 @media(max-width:900px){
+  #btStats{grid-template-columns:1fr 1fr}.btcv{height:300px}
   html,body{overflow:auto;height:auto}
   #app{display:block;height:auto}
   #main{height:62vh}
@@ -168,7 +192,7 @@ td a:hover{color:#b7a8ff}
       <svg width="22" height="22" viewBox="0 0 24 24"><path d="M5 3v18" stroke="#3ddc97" stroke-width="1.6"/><rect x="3" y="7" width="4" height="8" rx="1" fill="#3ddc97"/><path d="M12 5v15" stroke="#ff5c7a" stroke-width="1.6"/><rect x="10" y="9" width="4" height="7" rx="1" fill="#ff5c7a"/><path d="M19 2v16" stroke="#7c5cff" stroke-width="1.6"/><rect x="17" y="4" width="4" height="9" rx="1" fill="#7c5cff"/></svg>
       <span>Kerzen<em>werk</em></span>
     </div>
-    <input id="sym" list="symlist" spellcheck="false" autocomplete="off" title="Symbol eingeben + Enter (z. B. SOL, PEPE, ETHBTC)">
+    <input id="sym" list="symlist" spellcheck="false" autocomplete="off" title="Symbol eingeben + Enter (z. B. SOL, PEPE, ETHBTC oder Aktien wie AAPL, NVDA, QQQ)">
     <datalist id="symlist"></datalist>
     <button id="star" title="Zur Watchlist hinzufügen/entfernen">☆</button>
     <div class="sep"></div>
@@ -208,6 +232,7 @@ td a:hover{color:#b7a8ff}
       <b>Mausrad</b> Zoom · <b>Ziehen</b> verschieben · <b>Doppelklick</b> Ansicht zurücksetzen<br>
       <b>Preisachse ziehen / Mausrad darauf</b> vertikal skalieren<br>
       <b>Rechtsklick</b> auf eine Zeichnung löscht sie<br>
+      <b>Nasdaq-Aktien:</b> In der Watchlist auf „Nasdaq-Aktien“ umschalten oder z. B. AAPL, NVDA, TSLA, QQQ eintippen<br>
       <kbd>T</kbd> Trend · <kbd>H</kbd> Linie · <kbd>F</kbd> Fibonacci · <kbd>M</kbd> Messen · <kbd>A</kbd> Alarm · <kbd>Esc</kbd> abbrechen<br>
       <kbd>←</kbd><kbd>→</kbd> scrollen · <kbd>+</kbd><kbd>−</kbd> zoomen · <kbd>R</kbd> Reset
       <h3 style="margin-top:10px">Paper-Trading</h3>
@@ -267,6 +292,20 @@ td a:hover{color:#b7a8ff}
   </section>
 </div>
 <div id="toast"></div>
+<div id="bt" hidden><div class="btbox">
+  <div class="bthead"><b>📈 KI-Backtest mit Charts aus der Vergangenheit</b><button id="btClose" title="Schließen">✕</button></div>
+  <div class="btctl"><span>Wert <b id="btSym" style="color:var(--text)"></b></span>
+    <label>Kerzen <select id="btTf"></select></label>
+    <label>Start <input type="date" id="btFrom" min="2017-08-17"></label>
+    <label>Anzahl <select id="btN"><option>1000</option><option selected>3000</option><option>5000</option><option>10000</option></select></label>
+    <label>Horizont <select id="btH"></select></label>
+    <button id="btRun" class="buy" style="padding:7px 16px">▶ Test starten</button></div>
+  <div id="btPre"></div>
+  <div id="btInfo" class="lbl"></div>
+  <div class="btcv"><canvas id="btc"></canvas></div>
+  <div id="btStats"></div>
+</div></div>
+<script src="features.js"></script>
 
 <script>
 'use strict';
@@ -282,6 +321,8 @@ const C = {bg:'#0d1016',grid:'#181d28',axis:'#11151d',axisLine:'#232937',text:'#
            alert:'#ffd43b',draw:'#7aa2ff',line:'#9d8bff',pos:'#4c9aff',liq:'#ff9f43',ord:'#c084fc'};
 const AX_W = 82, AX_H = 26, FEE = 0.0004;
 const QUOTES = /(USDT|USDC|FDUSD|EUR|TRY|BTC|ETH|BNB)$/;
+const STOCKS={QQQ:'Nasdaq-100 ETF',TQQQ:'Nasdaq-100 3x ETF',AAPL:'Apple',MSFT:'Microsoft',NVDA:'Nvidia',AMZN:'Amazon',GOOGL:'Alphabet (Google)',META:'Meta',TSLA:'Tesla',AVGO:'Broadcom',NFLX:'Netflix',AMD:'AMD',ADBE:'Adobe',CSCO:'Cisco',INTC:'Intel',PEP:'PepsiCo',AMAT:'Applied Materials',MU:'Micron',LRCX:'Lam Research',KLAC:'KLA',ASML:'ASML',PANW:'Palo Alto Networks',CRWD:'CrowdStrike',MRVL:'Marvell',PYPL:'PayPal',CMCSA:'Comcast',TMUS:'T-Mobile US',PLTR:'Palantir',COIN:'Coinbase',MSTR:'Strategy',ARM:'Arm',SMCI:'Supermicro',HOOD:'Robinhood',APP:'AppLovin'};
+const isStock=s=>Object.prototype.hasOwnProperty.call(STOCKS,s);
 const SEED = {BTC:95000,ETH:3500,SOL:200,BNB:650,XRP:2.3,DOGE:.35,ADA:.9,AVAX:40,LINK:22,DOT:7,LTC:110,TRX:.25};
 const FIB = [0,.236,.382,.5,.618,.786,1];
 const FIBC = ['#8a93a6','#ff5c7a','#ffb84d','#3ddc97','#38bdf8','#7c5cff','#8a93a6'];
@@ -290,14 +331,18 @@ const store = {
   set(k,v){try{localStorage.setItem('kw_'+k,JSON.stringify(v))}catch{}}
 };
 
+const QS = new URLSearchParams(location.search);
 const S = {
-  symbol: store.get('sym','BTCUSDT'), interval: store.get('tf','1m'), type: store.get('type','candles'),
+  symbol: (QS.get('s')||'').toUpperCase().replace(/[^A-Z0-9.]/g,'')||store.get('sym','BTCUSDT'), interval: QS.get('tf')||store.get('tf','1m'), type: store.get('type','candles'),
   ind: Object.assign({vol:true,ma:true,ma200:false,ema:false,bb:false,rsi:true,macd:false}, store.get('ind',{})),
   watch: store.get('watch',['BTCUSDT','ETHUSDT','SOLUSDT','BNBUSDT','XRPUSDT','DOGEUSDT','ADAUSDT','AVAXUSDT','LINKUSDT','DOTUSDT','LTCUSDT','TRXUSDT']),
+  watchS: store.get('watchS',['QQQ','AAPL','MSFT','NVDA','AMZN','GOOGL','META','TSLA','AVGO','NFLX','AMD','PLTR']), wmk: store.get('wmk','crypto'),
   candles:[], ha:[], calc:{}, barW:8, scrollEnd:null, yZoom:1, dec:2,
   mode:'', tool:null, pending:null, drawings:[], mouse:null, tickers:{}, spark:{}, g:{}, book:null
 };
 if(!TF[S.interval]) S.interval='1m';
+if(isStock(S.symbol)&&S.interval==='1s') S.interval='1m';
+if(QS.get('s')) S.wmk=isStock(S.symbol)?'stock':'crypto';
 
 /* ================= Hilfsfunktionen ================= */
 const decimals = p => { const a=Math.abs(p); return a>=100?2:a>=1?4:a>=0.01?5:8; };
@@ -307,9 +352,9 @@ const money = v => fmt(v,2);
 const fmtQty = q => fmt(q,q>=1000?2:q>=1?4:q>=0.01?5:8);
 const fmtVol = v => v>=1e9?(v/1e9).toFixed(2)+' Mrd':v>=1e6?(v/1e6).toFixed(2)+' Mio':v>=1e3?(v/1e3).toFixed(1)+' K':v.toFixed(2);
 const sign = (x,d=2) => (x>=0?'+':'')+x.toFixed(d).replace('.',',');
-const base = s => s.replace(QUOTES,'') || s;
-const quote = s => (s.match(QUOTES)||[''])[0];
-const pretty = s => quote(s) ? base(s)+'/'+quote(s) : s;
+const base = s => isStock(s)?s:(s.replace(QUOTES,'') || s);
+const quote = s => isStock(s)?'USD':(s.match(QUOTES)||[''])[0];
+const pretty = s => isStock(s)?s:quote(s) ? base(s)+'/'+quote(s) : s;
 const seedPrice = s => SEED[base(s)] ?? 10;
 const randn = () => Math.sqrt(-2*Math.log(1-Math.random()))*Math.cos(2*Math.PI*Math.random());
 const num = el => { if(el.value==='') return null; const v=+el.value; return isFinite(v)&&v>0?v:null; };
@@ -765,7 +810,7 @@ function draw(){
 
 function updateLegend(i){
   const el=$('#legend'),c=S.candles;
-  const head=`<b>${pretty(S.symbol)}</b><span class="m">${TF_LABEL[S.interval]} · Binance${S.mode==='demo'?' · DEMO':''}</span>`;
+  const head=`<b>${pretty(S.symbol)}</b><span class="m">${TF_LABEL[S.interval]} · ${isStock(S.symbol)?esc(STOCKS[S.symbol])+" · Nasdaq (Kraken xStock)":"Binance"}${S.mode==='demo'?' · DEMO':''}</span>`;
   if(i<0||!c[i]){el.innerHTML=`<div class="l1">${head}</div>`;return;}
   const k=c[i],prev=c[i-1],ch=prev?(k.c-prev.c)/prev.c*100:0,cls=k.c>=k.o?'up':'dn';
   const h=`<div class="l1">${head}<span class="${cls}">O <i>${fmt(k.o)}</i> &nbsp;H <i>${fmt(k.h)}</i> &nbsp;L <i>${fmt(k.l)}</i> &nbsp;C <i>${fmt(k.c)}</i> &nbsp;<i>${sign(ch)}%</i></span><span class="m">Vol ${fmtVol(k.v)}</span></div>`;
@@ -848,20 +893,97 @@ function checkAlerts(price){
   if(hit){S.drawings=S.drawings.filter(d=>!d.hit);saveDrawings();}
 }
 
+/* ================= Nasdaq-Aktien (tokenisierte Aktien „xStocks“ über Kraken) ================= */
+const KR_REST='https://api.kraken.com/0/public',KR_WS='wss://ws.kraken.com/v2';
+const KR_TF={'1m':1,'5m':5,'15m':15,'1h':60,'4h':240,'1d':1440,'1w':10080};
+const krSym=s=>s+'x/USD';
+async function kr(path){
+  const r=await fetch(KR_REST+path+(path.includes('?')?'&':'?')+'asset_class=tokenized_asset');
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  const j=await r.json();
+  if(j.error&&j.error.length)throw Object.assign(new Error(String(j.error[0])),{invalid:/Unknown|Invalid/i.test(j.error[0])});
+  return j.result;
+}
+async function krKlines(sym,tf){
+  const r=await kr(`/OHLC?pair=${sym}xUSD&interval=${KR_TF[tf]}`),k=Object.keys(r).find(x=>x!=='last');
+  return (r[k]||[]).map(a=>({t:a[0]*1000,o:+a[1],h:+a[2],l:+a[3],c:+a[4],v:+a[6]}));
+}
+function fillGaps(c,ms){const o=[];
+  for(const k of c){const L=o[o.length-1];
+    if(L){if(k.t<=L.t)continue;const g=Math.round((k.t-L.t)/ms)-1;for(let j=1;j<=Math.min(g,500);j++)o.push({t:L.t+j*ms,o:L.c,h:L.c,l:L.c,c:L.c,v:0});}
+    o.push(k);}
+  return o;}
+function syncTf(){$$('#tfs button').forEach(b=>{b.classList.toggle('active',b.dataset.tf===S.interval);const off=b.dataset.tf==='1s'&&isStock(S.symbol);b.disabled=off;b.title=off?'1s-Kerzen gibt es nur für Krypto':'';});}
+const KRW={ws:null,ready:false,tick:new Set(),cur:null,book:null};
+function krSend(m){if(KRW.ws&&KRW.ready)KRW.ws.send(JSON.stringify(m));}
+function krSubCur(cur){
+  krSend({method:'subscribe',params:{channel:'ohlc',symbol:[krSym(cur.sym)],interval:KR_TF[cur.tf]}});
+  krSend({method:'subscribe',params:{channel:'book',symbol:[krSym(cur.sym)],depth:25}});
+}
+function krConnect(){
+  if(KRW.ws)return;const ws=new WebSocket(KR_WS);KRW.ws=ws;KRW.ready=false;
+  ws.onopen=()=>{KRW.ready=true;
+    if(KRW.tick.size)krSend({method:'subscribe',params:{channel:'ticker',symbol:[...KRW.tick].map(krSym)}});
+    if(KRW.cur)krSubCur(KRW.cur);};
+  ws.onmessage=e=>{let m;try{m=JSON.parse(e.data);}catch{return;}if(!m||!Array.isArray(m.data))return;
+    if(m.channel==='ticker'){const traded=tradedSyms();
+      for(const d of m.data){const s=String(d.symbol).replace(/x\/USD$/,'');if(!isStock(s)||!(+d.last>0))continue;
+        S.tickers[s]={c:+d.last,o:+d.last-(+d.change||0),h:+d.high,l:+d.low,q:(+d.volume||0)*(+d.vwap||0)};
+        if(S.watchS.includes(s))updateRow(s);if(s===S.symbol)updateHeader();
+        if(traded.has(s)&&s!==S.symbol)tickTrade(s,+d.last);}}
+    else if(m.channel==='ohlc'){const cur=KRW.cur;if(!cur||cur.gen!==loadGen)return;
+      for(const d of m.data){if(d.symbol!==krSym(cur.sym)||d.interval!==KR_TF[cur.tf])continue;
+        const t=Date.parse(d.interval_begin);if(!isFinite(t))continue;
+        onKline({t,o:+d.open,h:+d.high,l:+d.low,c:+d.close,v:+d.volume});}
+      if(S.mode==='live'&&$('#status').textContent!=='LIVE')setStatus('LIVE','live');}
+    else if(m.channel==='book'){const cur=KRW.cur;if(!cur||cur.gen!==loadGen)return;
+      for(const d of m.data){if(d.symbol!==krSym(cur.sym))continue;
+        if(m.type==='snapshot')KRW.book={b:new Map(),a:new Map()};const B=KRW.book;if(!B)continue;
+        for(const x of d.bids||[])+x.qty?B.b.set(+x.price,+x.qty):B.b.delete(+x.price);
+        for(const x of d.asks||[])+x.qty?B.a.set(+x.price,+x.qty):B.a.delete(+x.price);
+        const b=[...B.b].sort((p,q)=>q[0]-p[0]).slice(0,25),a=[...B.a].sort((p,q)=>p[0]-q[0]).slice(0,25);
+        B.b=new Map(b);B.a=new Map(a);S.book={b:b.slice(0,20),a:a.slice(0,20)};}
+      renderBook();}
+  };
+  ws.onclose=()=>{if(KRW.ws!==ws)return;KRW.ws=null;KRW.ready=false;
+    if(KRW.cur&&KRW.cur.gen===loadGen)setStatus('verbinde neu …','warn');
+    setTimeout(()=>{if(!KRW.ws&&(KRW.cur||KRW.tick.size))krConnect();},3000);};
+}
+function krSetCur(cur){
+  const old=KRW.cur;
+  if(old&&KRW.ready){krSend({method:'unsubscribe',params:{channel:'ohlc',symbol:[krSym(old.sym)],interval:KR_TF[old.tf]}});
+    krSend({method:'unsubscribe',params:{channel:'book',symbol:[krSym(old.sym)],depth:25}});}
+  KRW.cur=cur;KRW.book=null;
+  if(cur){if(!KRW.ws)krConnect();else if(KRW.ready)krSubCur(cur);}
+}
+function krTick(list){
+  const add=[...new Set(list)].filter(s=>isStock(s)&&!KRW.tick.has(s));if(!add.length)return;
+  add.forEach(s=>KRW.tick.add(s));
+  if(!KRW.ws)krConnect();else krSend({method:'subscribe',params:{channel:'ticker',symbol:add.map(krSym)}});
+}
+
 /* ================= Daten: Chart ================= */
 let loadGen=0,kws=null,demoTimer=null,obws=null,demoBookTimer=null;
 function closeWS(){for(const w of [kws,obws])if(w){w.onclose=null;w.close();}kws=obws=null;clearInterval(demoBookTimer);}
 function stopDemo(){clearInterval(demoTimer);demoTimer=null;}
 
 async function loadSymbol(prev){
-  const gen=++loadGen;closeWS();stopDemo();
+  const gen=++loadGen;closeWS();stopDemo();const stock=isStock(S.symbol);
+  if(stock&&S.interval==='1s'){S.interval='1m';store.set('tf','1m');toast('1s-Kerzen gibt es nur für Krypto – zeige 1m-Kerzen');}
+  syncTf();if(!stock)krSetCur(null);
   S.candles=[];S.ha=[];S.calc={};S.scrollEnd=null;S.pending=null;S.book=null;renderBook();setStatus('lädt …','');req();
   try{
+    if(stock){
+      const d=await krKlines(S.symbol,S.interval);if(gen!==loadGen)return;
+      if(!d.length)throw Object.assign(new Error('leer'),{invalid:true});
+      S.candles=fillGaps(d,TF[S.interval]);S.mode='live';krTick([S.symbol]);krSetCur({sym:S.symbol,tf:S.interval,gen});setStatus('LIVE','live');
+    }else{
     const d=await api(`/api/v3/klines?symbol=${S.symbol}&interval=${S.interval}&limit=1000`);
     if(gen!==loadGen)return;
     if(!d.length)throw Object.assign(new Error('leer'),{invalid:true});
     S.candles=d.map(parseK);S.mode='live';openKlineWS(gen);openBookWS(gen);
     if(!S.tickers[S.symbol])api(`/api/v3/ticker/24hr?symbol=${S.symbol}`).then(t=>{S.tickers[S.symbol]=normT(t);updateHeader();}).catch(()=>{});
+    }
   }catch(e){
     if(gen!==loadGen)return;
     if(e.invalid){toast(`Symbol „${S.symbol}“ nicht gefunden`);
@@ -963,12 +1085,12 @@ $('#ob').addEventListener('click',e=>{const r=e.target.closest('.obr');if(!r)ret
 const normT=t=>({c:+t.lastPrice,o:+t.openPrice,h:+t.highPrice,l:+t.lowPrice,q:+t.quoteVolume});
 let demoWatchTimer=null,listFilled=false;
 async function initTickers(){
-  const want=[...new Set([...S.watch,...tradedSyms()])];
+  const all=[...new Set([...S.watch,...tradedSyms()])],want=all.filter(s=>!isStock(s));krTick([...S.watchS,...all.filter(isStock)]);
   try{const arr=await api(`/api/v3/ticker/24hr?symbols=${encodeURIComponent(JSON.stringify(want))}`);
     for(const t of arr)S.tickers[t.symbol]=normT(t);}
   catch{
     for(const s of want){if(S.tickers[s])continue;const p=seedPrice(s);S.tickers[s]={c:p,o:p*(1+(Math.random()-.5)*.08),h:p*1.04,l:p*.96,q:Math.random()*2e9};}
-    demoWatchTimer=setInterval(()=>{for(const s of new Set([...S.watch,...tradedSyms()])){if(s===S.symbol&&S.mode==='demo')continue;const t=S.tickers[s];if(t){t.c*=1+randn()*0.0012;updateRow(s);tickTrade(s,t.c);}}},1500);
+    demoWatchTimer=setInterval(()=>{for(const s of new Set([...S.watch,...tradedSyms()])){if(isStock(s)||(s===S.symbol&&S.mode==='demo'))continue;const t=S.tickers[s];if(t){t.c*=1+randn()*0.0012;updateRow(s);tickTrade(s,t.c);}}},1500);
   }
   S.watch.forEach(updateRow);updateHeader();pfDirty=true;openTickerWS();
 }
@@ -988,10 +1110,11 @@ function openTickerWS(){
 }
 function fillDatalist(){
   const syms=Object.keys(S.tickers).filter(s=>s.endsWith('USDT')).sort((a,b)=>S.tickers[b].q-S.tickers[a].q).slice(0,400);
-  $('#symlist').innerHTML=syms.map(s=>`<option value="${s}">`).join('');
+  $('#symlist').innerHTML=Object.keys(STOCKS).map(s=>`<option value="${s}">${STOCKS[s]} · Nasdaq</option>`).join('')+syms.map(s=>`<option value="${s}">`).join('');
 }
 function loadSparks(list){
   for(const s of list){if(S.spark[s])continue;
+    if(isStock(s)){krKlines(s,'1h').then(d=>{S.spark[s]=d.slice(-24).map(k=>k.c);drawSpark(s);}).catch(()=>{});continue;}
     api(`/api/v3/klines?symbol=${s}&interval=1h&limit=24`).then(d=>{S.spark[s]=d.map(k=>+k[4]);drawSpark(s);})
       .catch(()=>{let p=seedPrice(s);S.spark[s]=Array.from({length:24},()=>p*=1+randn()*0.006);drawSpark(s);});}
 }
@@ -1007,15 +1130,24 @@ function drawSpark(s){
   gr.addColorStop(0,up?'rgba(61,220,151,.25)':'rgba(255,92,122,.25)');gr.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=gr;x.fill();
 }
 function buildWatch(){
-  const wl=$('#wl');wl.innerHTML='';
-  for(const s of S.watch){
+  const wl=$('#wl');wl.innerHTML='';const stock=S.wmk==='stock',list=stock?S.watchS:S.watch;
+  const mk=document.createElement('div');mk.className='mk';
+  mk.innerHTML=`<button data-m="crypto" class="${stock?'':'active'}">₿ Krypto</button><button data-m="stock" class="${stock?'active':''}">📈 Nasdaq-Aktien</button>`;
+  mk.onclick=e=>{const b=e.target.closest('button');if(!b||b.dataset.m===S.wmk)return;S.wmk=b.dataset.m;store.set('wmk',S.wmk);buildWatch();};
+  wl.appendChild(mk);
+  for(const s of list){
     const r=document.createElement('div');r.className='row'+(s===S.symbol?' active':'');r.dataset.s=s;
-    r.innerHTML=`<div class="sy">${base(s)}<span>/${quote(s)}</span></div><canvas width="120" height="44"></canvas><div class="pr"><div class="p">–</div><div class="ch">–</div></div><button class="rm" title="Entfernen">×</button>`;
+    r.innerHTML=isStock(s)?`<div class="sy" title="${esc(STOCKS[s])}">${s}<span> ${esc(STOCKS[s])}</span></div><canvas width="120" height="44"></canvas><div class="pr"><div class="p">–</div><div class="ch">–</div></div><button class="rm" title="Entfernen">×</button>`
+      :`<div class="sy">${base(s)}<span>/${quote(s)}</span></div><canvas width="120" height="44"></canvas><div class="pr"><div class="p">–</div><div class="ch">–</div></div><button class="rm" title="Entfernen">×</button>`;
     r.onclick=e=>{if(e.target.classList.contains('rm')){e.stopPropagation();toggleWatch(s);return;}setSymbol(s);};
     wl.appendChild(r);updateRow(s);drawSpark(s);
   }
-  loadSparks(S.watch);updateStar();
+  if(stock){krTick(list);
+    const more=Object.keys(STOCKS).filter(x=>!list.includes(x));
+    wl.insertAdjacentHTML('beforeend',`<div class="lbl" style="padding:10px 14px;line-height:1.55">Weitere: ${more.map(x=>`<a href="#" data-add="${x}" style="color:#b7a8ff">${x}</a>`).join(', ')}<br><br>Live-Kurse der tokenisierten Aktien (xStocks) bei Kraken. Sie folgen der echten Nasdaq-Aktie und werden rund um die Uhr gehandelt. Außerhalb der US-Börsenzeiten (15:30–22:00 Uhr) gibt es nur wenig Handel.</div>`);}
+  loadSparks(list);updateStar();
 }
+$('#wl').addEventListener('click',e=>{const a=e.target.closest('a[data-add]');if(!a)return;e.preventDefault();setSymbol(a.dataset.add);});
 function updateRow(s){
   const r=document.querySelector(`.row[data-s="${s}"]`),t=S.tickers[s];if(!r||!t)return;
   const pEl=r.querySelector('.p'),cEl=r.querySelector('.ch'),old=+pEl.dataset.v||0;
@@ -1025,10 +1157,10 @@ function updateRow(s){
   if(S.spark[s]){S.spark[s][S.spark[s].length-1]=t.c;drawSpark(s);}
 }
 function toggleWatch(s){
-  const i=S.watch.indexOf(s);if(i>=0)S.watch.splice(i,1);else S.watch.push(s);
-  store.set('watch',S.watch);buildWatch();
+  const L=isStock(s)?S.watchS:S.watch,i=L.indexOf(s);if(i>=0)L.splice(i,1);else L.push(s);
+  store.set('watch',S.watch);store.set('watchS',S.watchS);buildWatch();
 }
-const updateStar=()=>{const on=S.watch.includes(S.symbol);$('#star').textContent=on?'★':'☆';$('#star').classList.toggle('on',on);};
+const updateStar=()=>{const on=(isStock(S.symbol)?S.watchS:S.watch).includes(S.symbol);$('#star').textContent=on?'★':'☆';$('#star').classList.toggle('on',on);};
 
 let lastHeaderPrice=0;
 function updateHeader(){
@@ -1039,113 +1171,88 @@ function updateHeader(){
   if(t)ch=(price-t.o)/t.o*100;
   else{const j=c.length-1-Math.round(864e5/TF[S.interval]);if(j>=0)ch=(price-c[j].c)/c[j].c*100;}
   const ce=$('#tkChg');ce.textContent=ch==null?'':sign(ch)+' %';ce.className=ch>=0?'up':'dn';
-  $('#tk24').textContent=t?`24h: Hoch ${fmt(t.h)} · Tief ${fmt(t.l)} · Umsatz ${fmtVol(t.q)} USDT`:'';
+  $('#tk24').textContent=(isStock(S.symbol)?`${STOCKS[S.symbol]} · Nasdaq (xStock, 24/7) · `:'')+(t?`24h: Hoch ${fmt(t.h)} · Tief ${fmt(t.l)} · Umsatz ${fmtVol(t.q)} ${isStock(S.symbol)?'USD':'USDT'}`:'');
   document.title=`${fmt(price)} ${pretty(S.symbol)} – Kerzenwerk`;
 }
 
-/* ================= KI-Signal (lernt aus Kursdaten + News) ================= */
-const FEAT_NAMES=['Rendite letzte Kerze','Rendite 3 Kerzen','Rendite 5 Kerzen','Rendite 10 Kerzen','Rendite 20 Kerzen','RSI','MACD-Histogramm','Position im Bollinger-Band','Abstand zu MA 20','Abstand zu MA 50','Volatilität','Volumen vs. Durchschnitt','Kerzenkörper','oberer Docht','unterer Docht','Kerzenspanne'];
-const AI={H:store.get('aiH',5),auto:store.get('aiAuto',false),show:store.get('aiShow',true),state:'idle',progress:0,run:0,
-  model:null,test:null,marks:[],live:[],pred:null,lastSig:null,news:[],newsScore:0,newsRel:0,fng:null,fngTilt:0,hist:null,histKey:'',newSince:0,err:''};
-const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-const sigm=z=>1/(1+Math.exp(-Math.max(-30,Math.min(30,z))));
+/* ================= KI-Signal: vortrainiertes Modell (Millionen Kerzen) + News ================= */
+const AI_HS=[5,10,20];
+const AI={H:store.get('aiH',5),auto:store.get('aiAuto',false),show:store.get('aiShow',true),state:'idle',run:0,models:{},
+  model:null,test:null,marks:[],live:[],pred:null,lastSig:null,news:[],newsKind:'',newsScore:0,newsRel:0,fng:null,fngTilt:0,hist:[],histKey:'',newSince:0,err:''};
+if(!AI_HS.includes(AI.H))AI.H=5;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
-function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
-
-function buildFeat(c){
-  const n=c.length,cl=c.map(k=>k.c),vol=c.map(k=>k.v);
-  const r=rsi(cl,14),e12=ema(cl,12),e26=ema(cl,26),mac=cl.map((_,i)=>e12[i]!=null&&e26[i]!=null?e12[i]-e26[i]:null),sg=ema(mac,9);
-  const bb=boll(cl,20,2),m20=sma(cl,20),m50=sma(cl,50),vs=sma(vol,20),lr1=cl.map((v,i)=>i?Math.log(v/cl[i-1]):0);
-  const X=new Array(n).fill(null);
-  for(let i=60;i<n;i++){
-    const k=c[i],rng=(k.h-k.l)||1e-12,bw=(bb.u[i]-bb.l[i])||1e-12;
-    let m=0;for(let j=i-19;j<=i;j++)m+=lr1[j];m/=20;let sd=0;for(let j=i-19;j<=i;j++)sd+=(lr1[j]-m)**2;sd=Math.sqrt(sd/20);
-    X[i]=[lr1[i],Math.log(cl[i]/cl[i-3]),Math.log(cl[i]/cl[i-5]),Math.log(cl[i]/cl[i-10]),Math.log(cl[i]/cl[i-20]),
-      r[i]/100-.5,(mac[i]-(sg[i]??mac[i]))/cl[i]*100,(cl[i]-bb.l[i])/bw-.5,cl[i]/m20[i]-1,cl[i]/m50[i]-1,sd,
-      Math.log((vol[i]+1e-9)/((vs[i]||0)+1e-9)),(k.c-k.o)/rng,(k.h-Math.max(k.o,k.c))/rng,(Math.min(k.o,k.c)-k.l)/rng,rng/k.c].map(v=>isFinite(v)?v:0);
-  }
-  return X;
+const clamp01=x=>Math.max(0,Math.min(1,x));
+const FI=n=>KWF.NAMES.indexOf(n),LAGI=[1,2,3,5,10,20,50].map(k=>[FI(k===1?'Rendite 1 Kerze':`Rendite ${k} Kerzen`),k]),RSII=[FI('RSI 14'),FI('RSI 7')];
+const NOEXPL=new Set([FI('Zeitrahmen'),FI('Aktie oder Krypto'),FI('Volatilität absolut')]);
+async function getModel(H){
+  if(AI.models[H])return AI.models[H];
+  const r=await fetch(`models/model_h${H}.json`);if(!r.ok)throw new Error('KI-Modell konnte nicht geladen werden');
+  const m=KWF.prepare(await r.json());AI.models[H]=m;return m;
 }
-function dataset(c,X,H){const xs=[],ys=[],ts=[],rets=[];
-  for(let i=60;i+H<c.length;i++){if(!X[i])continue;const ret=c[i+H].c/c[i].c-1;xs.push(X[i]);ys.push(ret>0?1:0);rets.push(ret);ts.push(c[i].t);}
-  return {xs,ys,ts,rets};}
-function fitNorm(xs){const d=xs[0].length,mu=new Array(d).fill(0),sd=new Array(d).fill(0);
-  for(const x of xs)for(let j=0;j<d;j++)mu[j]+=x[j];for(let j=0;j<d;j++)mu[j]/=xs.length;
-  for(const x of xs)for(let j=0;j<d;j++)sd[j]+=(x[j]-mu[j])**2;for(let j=0;j<d;j++)sd[j]=Math.sqrt(sd[j]/xs.length)||1;return {mu,sd};}
-const applyNorm=(x,nm)=>x.map((v,j)=>{const z=(v-nm.mu[j])/nm.sd[j];return isFinite(z)?Math.max(-5,Math.min(5,z)):0;});
-
-async function trainLR(xs,ys,ep,lr,l2,onEp){
-  const d=xs[0].length,w=new Array(d).fill(0);let b=0;const idx=[...xs.keys()];
-  for(let e=0;e<ep;e++){shuffle(idx);const a=lr*(1-e/ep*0.7);
-    for(const i of idx){const x=xs[i];let z=b;for(let j=0;j<d;j++)z+=w[j]*x[j];const g=sigm(z)-ys[i];
-      for(let j=0;j<d;j++)w[j]-=a*(g*x[j]+l2*w[j]);b-=a*g;}
-    await onEp((e+1)/ep);}
-  return {w,b};}
-const predLR=(m,x)=>{let z=m.b;for(let j=0;j<x.length;j++)z+=m.w[j]*x[j];return sigm(z);};
-async function trainMLP(xs,ys,ep,lr,hN,onEp){
-  const d=xs[0].length,W1=Array.from({length:hN},()=>Array.from({length:d},()=>randn()*Math.sqrt(1/d))),b1=new Array(hN).fill(0),
-    W2=Array.from({length:hN},()=>randn()*Math.sqrt(1/hN)),h=new Array(hN);let b2=0;const idx=[...xs.keys()];
-  for(let e=0;e<ep;e++){shuffle(idx);const a=lr*(1-e/ep*0.7);
-    for(const i of idx){const x=xs[i];let z=b2;
-      for(let k=0;k<hN;k++){let s=b1[k];const wk=W1[k];for(let j=0;j<d;j++)s+=wk[j]*x[j];h[k]=Math.tanh(s);z+=W2[k]*h[k];}
-      const g=sigm(z)-ys[i];
-      for(let k=0;k<hN;k++){const gh=g*W2[k]*(1-h[k]*h[k]);W2[k]-=a*(g*h[k]+1e-4*W2[k]);const wk=W1[k];for(let j=0;j<d;j++)wk[j]-=a*(gh*x[j]+1e-4*wk[j]);b1[k]-=a*gh;}
-      b2-=a*g;}
-    await onEp((e+1)/ep);}
-  return {W1,b1,W2,b2};}
-function predMLP(m,x){let z=m.b2;for(let k=0;k<m.W2.length;k++){let s=m.b1[k];const wk=m.W1[k];for(let j=0;j<x.length;j++)s+=wk[j]*x[j];z+=m.W2[k]*Math.tanh(s);}return sigm(z);}
-const predEns=(m,x)=>(predLR(m.lr,x)+predMLP(m.mlp,x))/2;
-function quant(arr,q){const s=[...arr].sort((a,b)=>a-b);return s[Math.min(s.length-1,Math.max(0,Math.floor(q*(s.length-1))))];}
-function thresholds(preds){return {buy:Math.max(.505,quant(preds,.8)),sell:Math.min(.495,quant(preds,.2))};}
+const mcls=s=>isStock(s)?'stock':'crypto';
+function featsOf(c,tf,stock){const n=c.length,o=new Float64Array(n),h=new Float64Array(n),l=new Float64Array(n),cl=new Float64Array(n),v=new Float64Array(n),t=new Float64Array(n);
+  for(let i=0;i<n;i++){const k=c[i];o[i]=k.o;h[i]=k.h;l[i]=k.l;cl[i]=k.c;v[i]=k.v;t[i]=k.t/1000;}
+  return KWF.compute(o,h,l,cl,v,TF[tf]/1000,t,stock);}
+const thOf=(m,stock,tf)=>m.th[(stock?'stock':'crypto')+'|'+tf]||[0,1.01];
+const sigOf=(p,th)=>p>=th[1]?1:p<=th[0]?-1:0;
+/* Kern des Backtests: KI über historische Kerzen laufen lassen und Strategie mit Gebühren simulieren */
+function simulate(c,m,tf,stock){
+  const X=featsOf(c,tf,stock),H=m.H,th=thOf(m,stock,tf),n=c.length,s0=KWF.WARM,P=new Float32Array(n),pos=new Int8Array(n);
+  for(let i=s0;i<n;i++)P[i]=KWF.predict(m,X,i);
+  let ok=0,nn=0,up=0,sN=0,sOk=0;
+  for(let i=s0;i+H<n;i++){const f=c[i+H].c-c[i].c;if(!f)continue;nn++;if(f>0)up++;if((P[i]>.5)===(f>0))ok++;
+    const s=sigOf(P[i],th);if(s){sN++;if((s>0)===(f>0))sOk++;}}
+  // Alle H Kerzen entscheidet die KI: Long, Short oder raus. Gebühr 0,04 % pro Ein-/Ausstieg.
+  let eq=1,bh=1,p=0,trades=0,wins=0,entry=1,peak=1,dd=0;const curve=new Float64Array(n),bhc=new Float64Array(n),marks=[];
+  for(let i=s0;i<n;i++){
+    if(i>s0){const r=c[i].c/c[i-1].c-1;eq*=1+p*r;bh*=1+r;}
+    if((i-s0)%H===0&&i+1<n){const s=sigOf(P[i],th);
+      if(s!==p){if(p){trades++;eq*=1-FEE;if(eq>entry)wins++;}if(s){eq*=1-FEE;entry=eq;marks.push({t:c[i].t,side:s});}p=s;}}
+    pos[i]=p;peak=Math.max(peak,eq);dd=Math.max(dd,1-eq/peak);curve[i]=eq;bhc[i]=bh;}
+  if(p){trades++;eq*=1-FEE;if(eq>entry)wins++;curve[n-1]=eq;}
+  return {P,X,pos,curve,bhc,marks,s0,acc:nn?ok/nn:0,base:nn?Math.max(up,nn-up)/nn:0,sigAcc:sN?sOk/sN:null,cov:nn?sN/nn:0,
+    strat:eq-1,bh:bh-1,trades,wins,dd,n:nn,from:c[s0].t,to:c[n-1].t};
+}
+/* War der Zeitraum im Training? */
+function seenInfo(m,cls,tf,from,to){const s=m.seen&&m.seen[cls+'|'+tf];if(!s)return {overlap:false};
+  return {overlap:from<=s[1]*1000&&to>=s[0]*1000,lo:s[0]*1000,hi:s[1]*1000};}
 
 async function aiTrain(){
   const run=++AI.run,gen=loadGen,sym=S.symbol,tf=S.interval,H=AI.H;
-  AI.state='training';AI.progress=0;AI.err='';renderAI();
-  const step=(b,s)=>async f=>{AI.progress=b+s*f;renderAIProgress();await sleep(0);if(run!==AI.run||gen!==loadGen)throw new Error('abgebrochen');};
+  AI.state='loading';AI.err='';renderAI();
   try{
-    // 1) Historische Kerzen nachladen (bis zu 3.000 zusätzlich)
+    const m=await getModel(H);if(run!==AI.run||gen!==loadGen)return;
     const key=sym+'|'+tf;
     if(AI.histKey!==key){AI.hist=[];AI.histKey=key;
-      if(S.mode==='live'){let end=S.candles[0].t-1;
-        for(let p=0;p<3;p++){try{const d=await api(`/api/v3/klines?symbol=${sym}&interval=${tf}&limit=1000&endTime=${end}`);
-          if(run!==AI.run)return;if(!d.length)break;AI.hist=d.map(parseK).concat(AI.hist);end=d[0][0]-1;AI.progress=.03*(p+1);renderAIProgress();}catch{break;}}}
-      else AI.hist=genDemo().slice(0,-1);}
+      if(S.mode==='live'&&!isStock(sym)&&S.candles.length){let end=S.candles[0].t-1;
+        for(let p=0;p<2;p++){try{const d=await api(`/api/v3/klines?symbol=${sym}&interval=${tf}&limit=1000&endTime=${end}`);
+          if(run!==AI.run)return;if(!d.length)break;AI.hist=d.map(parseK).concat(AI.hist);end=d[0][0]-1;}catch{break;}}}}
+    if(run!==AI.run||gen!==loadGen)return;
     const c=AI.hist.filter(k=>k.t<S.candles[0].t).concat(S.candles.slice(0,-1));
-    const X=buildFeat(c),ds=dataset(c,X,H);
-    if(ds.xs.length<300)throw new Error('Zu wenig Kursdaten zum Lernen');
-    // 2) Ehrlicher Test: lernen auf den ersten 75 %, prüfen auf den letzten 25 %
-    const nTr=Math.floor(ds.xs.length*.75),trX=ds.xs.slice(0,nTr-H),trY=ds.ys.slice(0,nTr-H),teX=ds.xs.slice(nTr),teY=ds.ys.slice(nTr),teR=ds.rets.slice(nTr);
-    const nm=fitNorm(trX),trN=trX.map(x=>applyNorm(x,nm)),teN=teX.map(x=>applyNorm(x,nm));
-    const m1={lr:await trainLR(trN,trY,25,.02,1e-3,step(.1,.15)),mlp:await trainMLP(trN,trY,20,.01,12,step(.25,.25))};
-    const th1=thresholds(trN.map(x=>predEns(m1,x))),tp=teN.map(x=>predEns(m1,x));
-    let ok=0,up=0,sN=0,sOk=0,eq=1,bh=1,trades=0,wins=0;
-    for(let i=0;i<tp.length;i++){const p=tp[i],y=teY[i];up+=y;if((p>.5)===(y===1))ok++;
-      const s=p>=th1.buy?1:p<=th1.sell?-1:0;if(s){sN++;if((s>0)===(y===1))sOk++;}}
-    for(let i=0;i<tp.length;i+=H){bh*=1+teR[i];const p=tp[i],s=p>=th1.buy?1:p<=th1.sell?-1:0;
-      if(s){const r=s*teR[i]-2*FEE;eq*=1+r;trades++;if(r>0)wins++;}}
-    const n=tp.length;
-    AI.test={acc:ok/n,base:Math.max(up,n-up)/n,sigAcc:sN?sOk/sN:null,cov:sN/n,strat:eq-1,bh:bh-1,trades,wins,n,from:ds.ts[nTr],to:ds.ts[ds.ts.length-1]};
-    AI.marks=[];let prev=0;
-    for(let i=0;i<tp.length;i++){const s=tp[i]>=th1.buy?1:tp[i]<=th1.sell?-1:0;if(s&&s!==prev)AI.marks.push({t:ds.ts[nTr+i],side:s});if(s)prev=s;}
-    // 3) Endgültiges Modell auf allen Daten
-    const nmA=fitNorm(ds.xs),allN=ds.xs.map(x=>applyNorm(x,nmA));
-    const m2={lr:await trainLR(allN,ds.ys,25,.02,1e-3,step(.5,.15)),mlp:await trainMLP(allN,ds.ys,20,.01,12,step(.65,.35))};
-    AI.model={...m2,norm:nmA,th:thresholds(allN.map(x=>predEns(m2,x))),sym,tf,H,n:ds.xs.length,at:Date.now()};
+    if(c.length<KWF.WARM+H+60)throw new Error(`Zu wenig Kerzen (${c.length}). Die KI braucht mindestens ${KWF.WARM+H+60}.`);
+    const r=simulate(c,m,tf,isStock(sym));
+    AI.test=Object.assign(r,seenInfo(m,mcls(sym),tf,r.from,r.to));AI.test.P=null;AI.test.X=null;
+    AI.marks=r.marks;AI.model={sym,tf,H,m,th:{sell:thOf(m,isStock(sym),tf)[0],buy:thOf(m,isStock(sym),tf)[1]}};
     AI.state='ready';AI.newSince=0;aiPredict(true);
   }catch(e){if(run===AI.run){AI.state='error';AI.err=e.message;}}
   if(run===AI.run)renderAI();
 }
 function aiPredict(silent){
-  const m=AI.model;if(!m||m.sym!==S.symbol||m.tf!==S.interval)return;
-  const c=S.candles.slice(0,-1);if(c.length<70)return;
-  const X=buildFeat(c),x=X[X.length-1];if(!x)return;
-  const xn=applyNorm(x,m.norm),pm=predEns(m,xn);
-  const adj=0.04*AI.newsScore*Math.min(1,AI.newsRel/3)+0.01*AI.fngTilt;
-  const score=Math.max(0,Math.min(1,pm+adj)),sig=score>=m.th.buy?1:score<=m.th.sell?-1:0;
-  const contrib=m.lr.w.map((w,j)=>({j,v:w*xn[j],raw:x[j]})).sort((a,b)=>Math.abs(b.v)-Math.abs(a.v)).slice(0,4);
-  AI.pred={pm,score,adj,sig,contrib,t:c[c.length-1].t};
-  if(sig&&sig!==AI.lastSig){AI.live.push({t:c[c.length-1].t,side:sig});
-    if(!silent){toast(`🤖 KI-Signal ${pretty(S.symbol)}: ${sig>0?'KAUFEN':'VERKAUFEN'} (${(score*100).toFixed(1).replace('.',',')} %)`);beep(sig>0?990:440,.3);}}
+  const M=AI.model;if(!M||M.sym!==S.symbol||M.tf!==S.interval||!S.candles.length)return;
+  const cc=AI.hist.filter(k=>k.t<S.candles[0].t).concat(S.candles.slice(0,-1)).slice(-1200);if(cc.length<=KWF.WARM)return;
+  const X=featsOf(cc,S.interval,isStock(S.symbol)),i=cc.length-1,F=KWF.F,pm=KWF.predict(M.m,X,i);
+  const quiet=cc.slice(-20).filter(k=>!(k.v>0)).length>=10;
+  const adj=0.04*AI.newsScore*Math.min(1,AI.newsRel/3)+(isStock(S.symbol)?0:0.01*AI.fngTilt);
+  const score=clamp01(pm+adj),sig=quiet?0:sigOf(score,[M.th.sell,M.th.buy]);
+  const ex=KWF.explain(M.m,X,i),contrib=[];
+  for(let j=0;j<F;j++)if(!NOEXPL.has(j))contrib.push({j,v:ex[j],raw:X[i*F+j]});
+  contrib.sort((a,b)=>Math.abs(b.v)-Math.abs(a.v));
+  for(const o of contrib.slice(0,5)){
+    const lg=LAGI.find(x=>x[0]===o.j);
+    if(lg)o.val=` (${sign((cc[i].c/cc[i-lg[1]].c-1)*100)} %)`;else if(RSII.includes(o.j))o.val=` (${((o.raw+.5)*100).toFixed(0)})`;else o.val='';}
+  AI.pred={pm,score,adj,sig,quiet,contrib:contrib.slice(0,5),t:cc[i].t};
+  if(sig&&sig!==AI.lastSig){AI.live.push({t:cc[i].t,side:sig});
+    if(!silent){toast(`🤖 KI-Signal ${pretty(S.symbol)}: ${sig>0?'KAUFEN':'VERKAUFEN'} (${pct(score)})`);beep(sig>0?990:440,.3);}}
   if(sig)AI.lastSig=sig;
   aiAutoTrade(sig);renderAI();req();
 }
@@ -1156,29 +1263,40 @@ function aiAutoTrade(sig){
   const margin=Math.floor(T.bal*0.1*100)/100;if(margin<1)return;
   openPos(S.symbol,sig,price,margin,1,null,null,false,true);saveAcct();renderPortfolio(true);
 }
-function aiOnNewCandle(){AI.newSince++;if(AI.state==='ready'&&AI.newSince>=200)aiTrain();else aiPredict(false);}
+function aiOnNewCandle(){AI.newSince++;if(AI.state==='ready'&&AI.newSince>=300)aiTrain();else aiPredict(false);}
 function aiReset(){AI.run++;AI.model=null;AI.pred=null;AI.test=null;AI.marks=[];AI.live=[];AI.lastSig=null;AI.state='idle';}
 
 /* ---- News & Stimmung ---- */
 const FEEDS=['https://www.coindesk.com/arc/outboundfeeds/rss/','https://cointelegraph.com/rss','https://decrypt.co/feed'];
-const POS=/\b(surge[sd]?|soar(s|ed|ing)?|rall(y|ies|ied)|gain(s|ed)?|jump(s|ed)?|ris(e|es|ing)|rose|record|all-time high|bull(ish|s)?|approv(e|es|ed|al)|adopt(s|ed|ion)?|inflows?|breakout|upgrade[sd]?|partner(s|ship)|recover(s|y|ed)?|rebound(s|ed)?|optimis(m|tic)|boost(s|ed)?|climb(s|ed)?|accumulat(e|es|ion)|buy(s|ing)?|outperform(s|ed)?)\b/g;
-const NEG=/\b(crash(es|ed)?|plunge[sd]?|drop(s|ped)?|fall(s|ing)?|fell|slump(s|ed)?|bear(ish|s)?|hack(s|ed|er|ers)?|exploit(s|ed)?|lawsuit|sue[sd]?|ban(s|ned)?|fraud|scam|sell-?off|outflows?|liquidat(ion|ions|ed)|fears?|warn(s|ing)?|declin(e|es|ed)|dump(s|ed)?|loss(es)?|reject(s|ed)?|investigat(ion|es|ed)|bankrupt(cy)?|collaps(e|es|ed)|tumble[sd]?|sinks?|sank|underperform(s|ed)?|probe)\b/g;
+const STOCK_FEEDS=s=>[`https://feeds.finance.yahoo.com/rss/2.0/headline?s=${encodeURIComponent(s)}&region=US&lang=en-US`,'https://www.cnbc.com/id/19854910/device/rss/rss.html'];
+const POS=/\b(surge[sd]?|soar(s|ed|ing)?|rall(y|ies|ied)|gain(s|ed)?|jump(s|ed)?|ris(e|es|ing)|rose|record|all-time high|bull(ish|s)?|approv(e|es|ed|al)|adopt(s|ed|ion)?|inflows?|breakout|upgrade[sd]?|partner(s|ship)|recover(s|y|ed)?|rebound(s|ed)?|optimis(m|tic)|boost(s|ed)?|climb(s|ed)?|accumulat(e|es|ion)|buy(s|ing)?|outperform(s|ed)?|beat(s)?|tops? estimates|raises? (guidance|outlook)|victory|wins?)\b/g;
+const NEG=/\b(crash(es|ed)?|plunge[sd]?|drop(s|ped)?|fall(s|ing)?|fell|slump(s|ed)?|bear(ish|s)?|hack(s|ed|er|ers)?|exploit(s|ed)?|lawsuit|sue[sd]?|ban(s|ned)?|fraud|scam|sell-?off|outflows?|liquidat(ion|ions|ed)|fears?|warn(s|ing)?|declin(e|es|ed)|dump(s|ed)?|loss(es)?|reject(s|ed)?|investigat(ion|es|ed)|bankrupt(cy)?|collaps(e|es|ed)|tumble[sd]?|sinks?|sank|underperform(s|ed)?|probe|miss(es|ed)? estimates|downgrade[sd]?|cuts? (guidance|outlook)|layoffs?|recall(s|ed)?)\b/g;
 const COINW={BTC:'bitcoin|btc',ETH:'ethereum|ether|eth',SOL:'solana|sol',BNB:'bnb|binance',XRP:'xrp|ripple',DOGE:'dogecoin|doge',ADA:'cardano|ada',AVAX:'avalanche|avax',LINK:'chainlink',DOT:'polkadot',LTC:'litecoin|ltc',TRX:'tron|trx'};
+const reEsc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 function decodeText(s){const t=document.createElement('textarea');t.innerHTML=String(s||'').replace(/<[^>]*>/g,' ');return t.value.replace(/\s+/g,' ').trim();}
+let newsRun=0;
 async function loadNews(){
-  const all=[];
-  await Promise.all(FEEDS.map(async f=>{try{
+  const kind=isStock(S.symbol)?'stock:'+S.symbol:'crypto',run=++newsRun,feeds=kind==='crypto'?FEEDS:STOCK_FEEDS(S.symbol),all=[];
+  await Promise.all(feeds.map(async f=>{try{
     const r=await fetch('https://api.rss2json.com/v1/api.json?rss_url='+encodeURIComponent(f));const j=await r.json();if(j.status!=='ok')return;
-    const src=decodeText(j.feed&&j.feed.title||'').split(/[:|–]/)[0].trim()||'News';
+    let src=decodeText(j.feed&&j.feed.title||'').split(/[:|–]/)[0].trim()||'News';if(/yahoo/i.test(f))src='Yahoo Finance';if(/cnbc/i.test(f))src='CNBC';
     for(const it of (j.items||[]).slice(0,15)){const link=String(it.link||'');
       all.push({title:decodeText(it.title),desc:decodeText(it.description).slice(0,400),link:link.startsWith('https://')?link:'',t:Date.parse(String(it.pubDate||'').replace(' ','T')+'Z')||Date.now(),src});}
   }catch{}}));
-  if(all.length){all.sort((a,b)=>b.t-a.t);AI.news=all;}
-  try{const f=await (await fetch('https://api.alternative.me/fng/?limit=1')).json();const d=f.data[0];AI.fng={v:+d.value,c:String(d.value_classification)};AI.fngTilt=(AI.fng.v-50)/50;}catch{}
+  if(run!==newsRun)return;
+  AI.newsKind=kind;all.sort((a,b)=>b.t-a.t);AI.news=all;
+  if(kind==='crypto'&&!AI.fng)try{const f=await (await fetch('https://api.alternative.me/fng/?limit=1')).json();const d=f.data[0];AI.fng={v:+d.value,c:String(d.value_classification)};AI.fngTilt=(AI.fng.v-50)/50;}catch{}
   scoreNews();aiPredict(true);renderAI();
 }
+function newsKey(){
+  const b=base(S.symbol);
+  if(isStock(S.symbol))return reEsc(b.toLowerCase())+'|'+reEsc(STOCKS[S.symbol].toLowerCase().split(' ')[0]);
+  return COINW[b]||reEsc(b.toLowerCase());
+}
 function scoreNews(){
-  const kw=new RegExp('\\b('+(COINW[base(S.symbol)]||base(S.symbol).toLowerCase())+')\\b','i');
+  const want=isStock(S.symbol)?'stock:'+S.symbol:'crypto';
+  if(AI.newsKind!==want){AI.newsScore=0;AI.newsRel=0;if(AI.news.length||AI.newsKind)AI.news=[];loadNews();return;}
+  const kw=new RegExp('\\b('+newsKey()+')\\b','i');
   let sw=0,ws=0,rel=0;
   for(const n of AI.news){
     const tt=n.title.toLowerCase(),dd=n.desc.toLowerCase();
@@ -1192,38 +1310,50 @@ function scoreNews(){
 
 /* ---- KI-Ansicht ---- */
 const pct=(v,d=1)=>(v*100).toFixed(d).replace('.',',')+' %';
+const dfDate=new Intl.DateTimeFormat('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'});
 function ago(t){const m=Math.round((Date.now()-t)/6e4);return m<60?`vor ${Math.max(1,m)} Min.`:m<1440?`vor ${Math.round(m/60)} Std.`:`vor ${Math.round(m/1440)} T.`;}
 function reasonText(c){
-  const up=c.v>0,name=FEAT_NAMES[c.j];let val='';
-  if(c.j===5)val=` (${(c.raw*100+50).toFixed(0)})`;else if(c.j<5||c.j===8||c.j===9)val=` (${sign(c.raw*100)} %)`;
-  return `<li><span class="${up?'up':'dn'}">${up?'▲':'▼'}</span> ${esc(name)}${val} – spricht für <b class="${up?'up':'dn'}">${up?'Anstieg':'Rückgang'}</b></li>`;
+  const up=c.v>0,name=KWF.NAMES[c.j];
+  return `<li><span class="${up?'up':'dn'}">${up?'▲':'▼'}</span> ${esc(name)}${c.val} – spricht für <b class="${up?'up':'dn'}">${up?'Anstieg':'Rückgang'}</b></li>`;
 }
-function renderAIProgress(){const b=$('#aiProg');if(b)b.style.width=(AI.progress*100).toFixed(0)+'%';}
+const fmtN=n=>n>=1e6?(n/1e6).toFixed(1).replace('.',',')+' Mio.':n.toLocaleString('de-DE');
+function modelReport(m){
+  const cls=mcls(S.symbol),rows=[];
+  for(const tf of Object.keys(TF)){const r=m.report[cls+'|'+tf];if(!r)continue;
+    rows.push(`<tr${tf===S.interval?' class="cur"':''}><td>${TF_LABEL[tf]}</td><td>${fmtN(r.n)}</td><td class="${r.acc>r.base?'up':'dn'}">${pct(r.acc)}</td><td>${pct(r.base)}</td><td class="${(r.sigAcc||0)>.5?'up':'dn'}">${r.sigAcc==null||r.noEdge?'–':pct(r.sigAcc)}</td><td class="${r.strat>=0?'up':'dn'}">${r.noEdge?'<span class="mut">keine Signale</span>':sign(r.strat*100,1)+' %'}</td><td class="${r.bh>=0?'up':'dn'}">${sign(r.bh*100,1)} %</td></tr>`);}
+  const tot=m.rows+m.rowsTest;
+  return `<h4>So wurde die KI trainiert</h4>
+    <div class="lbl">Gradient-Boosting-Modell mit ${m.rounds} Entscheidungsbäumen und ${KWF.F} Chart-Merkmalen. Gelernt aus <b style="color:var(--text)">${fmtN(m.rows)} Kerzen</b> von 12 Kryptowährungen (Binance, Sekunden- bis Wochenkerzen) und 49 Nasdaq-Werten (Tageskerzen zurück bis 1971, Stundenkerzen der letzten 2 Jahre). Trainingsdaten bis ${dfDate.format(m.valEnd*1000-864e5)} (1s-Kerzen: bis 26.11.2026).</div>
+    <h4>Test mit ungesehenen Daten ab ${dfDate.format(m.valEnd*1000)} · ${cls==='stock'?'Aktien':'Krypto'}</h4>
+    <div class="rtab"><table><thead><tr><th>Kerzen</th><th>Tests</th><th>Treffer</th><th>Raten</th><th>Signal-Treffer</th><th>KI-Strategie</th><th>Halten</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>
+    <div class="lbl" style="margin-top:4px">„Raten“ = immer die häufigere Richtung tippen. Strategie: Durchschnitt pro Wert, inkl. 0,04 % Gebühr je Ein- und Ausstieg. Wie oft die KI handelt, wurde vorher auf separaten Daten so gewählt, dass nach Gebühren etwas übrig bleibt. Wo das nirgends klappte, gibt sie keine Signale. Diese ${fmtN(m.rowsTest)} Testkerzen kannte die KI beim Lernen nicht.</div>`;
+}
 function renderAI(){
   const badge=$('#aiBadge'),p=AI.pred;
   badge.hidden=false;
-  if(AI.state==='training'&&!p){badge.className='';badge.textContent='🤖 KI lernt …';}
+  if(AI.state==='loading'&&!p){badge.className='';badge.textContent='🤖 KI analysiert …';}
   else if(p){badge.className=p.sig>0?'buy':p.sig<0?'sell':'';badge.textContent=`🤖 KI: ${p.sig>0?'KAUFEN':p.sig<0?'VERKAUFEN':'ABWARTEN'} · ${pct(p.score)}`;}
   else badge.hidden=true;
   const el=$('#ai');if(el.hidden)return;
-  const hor=fmtDur(AI.H*TF[S.interval]);let h='';
-  if(AI.state==='training')h+=`<div class="sigcard"><div class="lbl">KI wird trainiert · ${esc(pretty(S.symbol))} · ${TF_LABEL[S.interval]}</div><div class="big" style="font-size:18px">Lernt aus Kursdaten …</div><div class="prog"><i id="aiProg" style="width:${(AI.progress*100).toFixed(0)}%"></i></div><div class="lbl">Lädt bis zu 4.000 Kerzen, trainiert ein neuronales Netz und ein statistisches Modell und testet beide ehrlich.</div></div>`;
-  if(AI.state==='error')h+=`<div class="sigcard"><div class="big" style="font-size:16px">Training fehlgeschlagen</div><div class="lbl">${esc(AI.err)}</div></div>`;
-  if(p&&AI.state!=='training'){
+  const hor=fmtDur(AI.H*TF[S.interval]),M=AI.model;let h='';
+  if(AI.state==='loading')h+=`<div class="sigcard"><div class="lbl">KI · ${esc(pretty(S.symbol))} · ${TF_LABEL[S.interval]}</div><div class="big" style="font-size:18px">Lade KI-Modell und prüfe den Chart …</div><div class="prog"><i style="width:60%"></i></div></div>`;
+  if(AI.state==='error')h+=`<div class="sigcard"><div class="big" style="font-size:16px">KI nicht verfügbar</div><div class="lbl">${esc(AI.err)}</div></div>`;
+  if(p&&M&&AI.state!=='loading'){
     const cls=p.sig>0?'buy':p.sig<0?'sell':'',word=p.sig>0?'KAUFEN':p.sig<0?'VERKAUFEN':'ABWARTEN';
     h+=`<div class="sigcard ${cls}"><div class="lbl">KI-Signal · ${esc(pretty(S.symbol))} · ${TF_LABEL[S.interval]}-Kerzen</div><div class="big">${word}</div>
       <div class="lbl">Geschätzte Wahrscheinlichkeit für <b>steigende Kurse</b> in den nächsten ${AI.H} Kerzen (≈ ${hor}): <b style="color:var(--text)">${pct(p.score)}</b></div>
       <div class="pbar"><i style="left:${(p.score*100).toFixed(1)}%"></i></div>
-      <div class="lbl" style="display:flex;justify-content:space-between"><span>Verkaufen ≤ ${pct(AI.model.th.sell)}</span><span>Kaufen ≥ ${pct(AI.model.th.buy)}</span></div></div>
+      ${M.th.buy>1?`<div class="lbl">Für ${TF_LABEL[S.interval]}-Kerzen hat die KI im Test <b>keinen Vorteil nach Gebühren</b> gefunden. Sie zeigt hier nur die Wahrscheinlichkeit und gibt bewusst keine Kauf-/Verkaufssignale.</div>`:`<div class="lbl" style="display:flex;justify-content:space-between"><span>Verkaufen ≤ ${pct(M.th.sell)}</span><span>Kaufen ≥ ${pct(M.th.buy)}</span></div>`}
+      ${p.quiet?'<div class="lbl" style="margin-top:6px">⏸ Gerade kaum Handel (z. B. US-Börse geschlossen). Die KI gibt deshalb kein Signal.</div>':''}</div>
       <div class="kgrid" style="margin-top:10px">
         <div><span>Chart-Modell</span><b>${pct(p.pm)}</b></div>
         <div><span>News-Stimmung (${AI.newsRel} zu ${esc(base(S.symbol))})</span><b class="${AI.newsScore>=0?'up':'dn'}">${sign(AI.newsScore)}</b></div>
-        <div><span>Fear & Greed Index</span><b>${AI.fng?AI.fng.v+' · '+esc(AI.fng.c):'–'}</b></div>
-        <div><span>Einfluss News + Stimmung</span><b>${sign(p.adj*100)} Pkt.</b></div></div>
+        ${isStock(S.symbol)?'':`<div><span>Fear & Greed Index</span><b>${AI.fng?AI.fng.v+' · '+esc(AI.fng.c):'–'}</b></div>`}
+        <div><span>Einfluss News${isStock(S.symbol)?'':' + Stimmung'}</span><b>${sign(p.adj*100)} Pkt.</b></div></div>
       <h4>Warum?</h4><ul class="why">${p.contrib.map(reasonText).join('')}</ul>`;
   }
-  if(AI.test&&AI.state!=='training'){const t=AI.test;
-    h+=`<h4>Ehrlicher Test auf ungesehenen Daten</h4>
+  if(AI.test&&AI.state==='ready'){const t=AI.test;
+    h+=`<h4>Test auf diesem Chart</h4>
       <div class="kgrid">
         <div><span>Trefferquote (alle Kerzen)</span><b class="${t.acc>t.base?'up':'dn'}">${pct(t.acc)}</b></div>
         <div><span>Immer gleich raten</span><b>${pct(t.base)}</b></div>
@@ -1231,18 +1361,19 @@ function renderAI(){
         <div><span>Signal-Häufigkeit</span><b>${pct(t.cov,0)}</b></div>
         <div><span>KI-Strategie (${t.trades} Trades, inkl. Gebühren)</span><b class="${t.strat>=0?'up':'dn'}">${sign(t.strat*100)} %</b></div>
         <div><span>Nur Kaufen & Halten</span><b class="${t.bh>=0?'up':'dn'}">${sign(t.bh*100)} %</b></div></div>
-      <div class="lbl" style="margin-top:6px">Getestet auf ${t.n.toLocaleString('de-DE')} Kerzen (${dfFull.format(t.from)} – ${dfFull.format(t.to)}), die das Modell beim Lernen nicht gesehen hat. ${t.acc>t.base+0.01?'Das Modell war hier etwas besser als Raten.':'Das Modell war hier <b>nicht</b> besser als Raten. Signale mit Vorsicht behandeln.'}</div>`;}
-  const aiH=T.hist.filter(x=>x.ai),aiPnl=aiH.reduce((s,x)=>s+x.pnl,0);
-  h+=`<div class="ctl"><label>Horizont <select id="aiH">${[3,5,10,20].map(v=>`<option value="${v}"${v===AI.H?' selected':''}>${v} Kerzen</option>`).join('')}</select></label>
-      <button id="aiRetrain" class="mini">↻ Neu trainieren</button></div>
+      <div class="lbl" style="margin-top:6px">${t.n.toLocaleString('de-DE')} Kerzen, ${dfFull.format(t.from)} – ${dfFull.format(t.to)}. ${t.overlap?'⚠️ Teile davon kannte die KI aus dem Training.':'✅ Diese Kerzen hat die KI beim Lernen nie gesehen.'}</div>
+      <button id="aiBT" class="btbtn">📈 Backtest mit Charts aus der Vergangenheit</button>`;}
+  h+=`<div class="ctl"><label>Horizont <select id="aiH">${AI_HS.map(v=>`<option value="${v}"${v===AI.H?' selected':''}>${v} Kerzen</option>`).join('')}</select></label></div>
     <div class="ctl"><label><input type="checkbox" id="aiShow"${AI.show?' checked':''}> Signale im Chart</label>
-      <label><input type="checkbox" id="aiAuto"${AI.auto?' checked':''}> KI handelt selbst (Spielgeld, 10 % pro Trade)</label></div>
-    ${aiH.length||T.pos.some(x=>x.ai)?`<div class="lbl" style="margin-top:6px">KI-Trades bisher: ${aiH.length} abgeschlossen · G/V <b class="${aiPnl>=0?'up':'dn'}">${sign(aiPnl)} USDT</b> · offen: ${T.pos.filter(x=>x.ai).length}</div>`:''}
-    <h4>News <span class="mut" style="font-weight:400">· CoinDesk, Cointelegraph, Decrypt</span></h4>`;
+      <label><input type="checkbox" id="aiAuto"${AI.auto?' checked':''}> KI handelt selbst (Spielgeld, 10 % pro Trade)</label></div>`;
+  const aiH=T.hist.filter(x=>x.ai),aiPnl=aiH.reduce((s,x)=>s+x.pnl,0);
+  if(aiH.length||T.pos.some(x=>x.ai))h+=`<div class="lbl" style="margin-top:6px">KI-Trades bisher: ${aiH.length} abgeschlossen · G/V <b class="${aiPnl>=0?'up':'dn'}">${sign(aiPnl)} USDT</b> · offen: ${T.pos.filter(x=>x.ai).length}</div>`;
+  if(M&&M.m)h+=modelReport(M.m);
+  h+=`<h4>News <span class="mut" style="font-weight:400">· ${isStock(S.symbol)?'Yahoo Finance, CNBC':'CoinDesk, Cointelegraph, Decrypt'}</span></h4>`;
   if(!AI.news.length)h+='<div class="lbl">Lade News …</div>';
   else{const list=[...AI.news].sort((a,b)=>(b.rel-a.rel)||(b.t-a.t)).slice(0,25);
     h+=`<ul class="news">${list.map(n=>`<li><i class="dot" style="background:${n.s>.15?C.up:n.s<-.15?C.down:'#5b6375'}"></i><div>${n.link?`<a href="${esc(n.link)}" target="_blank" rel="noopener">${esc(n.title)}</a>`:esc(n.title)}<div class="lbl">${esc(n.src)} · ${ago(n.t)}${n.rel?` · <b style="color:#b7a8ff">${esc(base(S.symbol))}</b>`:''}</div></div></li>`).join('')}</ul>`;}
-  h+=`<p class="disc">⚠️ Keine Anlageberatung. Niemand kann Kurse zuverlässig vorhersagen, auch keine KI. Der Test oben zeigt dir ehrlich, wie gut sie in der Vergangenheit war. Teste sie mit Spielgeld, bevor du ihr vertraust.</p>`;
+  h+=`<p class="disc">⚠️ Keine Anlageberatung. Niemand kann Kurse zuverlässig vorhersagen, auch keine KI. Die Tests oben zeigen ehrlich, wie gut sie mit Daten war, die sie nicht kannte. Teste sie mit Spielgeld, bevor du ihr vertraust.</p>`;
   el.innerHTML=h;
 }
 $('#ai').addEventListener('change',e=>{
@@ -1250,13 +1381,91 @@ $('#ai').addEventListener('change',e=>{
   if(e.target.id==='aiShow'){AI.show=e.target.checked;store.set('aiShow',AI.show);req();}
   if(e.target.id==='aiAuto'){AI.auto=e.target.checked;store.set('aiAuto',AI.auto);toast(AI.auto?'🤖 KI handelt jetzt selbst mit Spielgeld (10 % pro Trade, 1x)':'KI-Autotrading aus');if(AI.auto&&AI.pred)aiAutoTrade(AI.pred.sig);}
 });
-$('#ai').addEventListener('click',e=>{if(e.target.id==='aiRetrain'){aiReset();aiTrain();}});
+$('#ai').addEventListener('click',e=>{if(e.target.id==='aiBT')openBT();});
 $('#aiBadge').addEventListener('click',()=>showSTab('ai'));
+
+/* ================= Backtest mit historischen Charts ================= */
+const BT={run:0,res:null,c:null};
+const BT_PRESETS=[['Krypto-Hype 2021','2021-01-01'],['Crash Mai 2021','2021-05-05'],['Bärenmarkt 2022','2022-04-01'],['FTX-Pleite','2022-11-01'],['Erholung 2023','2023-01-01'],['Rally 2024','2024-02-01'],['Letzte Wochen','']];
+function openBT(){
+  $('#bt').hidden=false;const st=isStock(S.symbol);
+  $('#btSym').textContent=pretty(S.symbol)+(st?' · '+STOCKS[S.symbol]:'');
+  $('#btTf').innerHTML=Object.keys(TF).filter(tf=>!(st&&tf==='1s')).map(tf=>`<option value="${tf}"${tf===S.interval?' selected':''}>${TF_LABEL[tf]}</option>`).join('');
+  $('#btH').innerHTML=AI_HS.map(v=>`<option value="${v}"${v===AI.H?' selected':''}>${v} Kerzen</option>`).join('');
+  $('#btFrom').disabled=st;$('#btN').disabled=st;
+  $('#btPre').innerHTML=st?'<span class="lbl">Für Aktien liefert die Datenquelle nur die letzten 720 Kerzen. Wähle einen größeren Zeitrahmen (z. B. 1T) für einen längeren Zeitraum.</span>':
+    BT_PRESETS.map(([l,d])=>`<button class="mini" data-d="${d}">${l}</button>`).join('');
+  if(!$('#btFrom').value)$('#btFrom').value='2022-04-01';
+  if(!BT.res)$('#btInfo').innerHTML='Wähle einen Zeitraum aus der Vergangenheit und starte den Test. Die KI bekommt die Kerzen eine nach der anderen und muss jeweils entscheiden, <b>ohne die Zukunft zu kennen</b>.';
+  drawBT();
+}
+async function runBT(){
+  const run=++BT.run,sym=S.symbol,tf=$('#btTf').value,H=+$('#btH').value,N=+$('#btN').value,ms=TF[tf],st=isStock(sym);
+  const info=$('#btInfo');info.textContent='Lade historische Kerzen …';$('#btStats').innerHTML='';
+  try{
+    const m=await getModel(H);let c=[];
+    if(st)c=fillGaps(await krKlines(sym,tf),ms);
+    else{
+      const fromStr=$('#btFrom').value;const want=N+KWF.WARM+H;
+      let start=fromStr?Date.parse(fromStr+'T00:00:00Z')-KWF.WARM*ms:Date.now()-want*ms;
+      while(c.length<want){
+        const d=await api(`/api/v3/klines?symbol=${sym}&interval=${tf}&limit=1000&startTime=${Math.floor(start)}`);
+        if(run!==BT.run)return;if(!d.length)break;
+        c=c.concat(d.map(parseK));start=d[d.length-1][0]+1;info.textContent=`Lade historische Kerzen … ${Math.min(c.length,want).toLocaleString('de-DE')} / ${want.toLocaleString('de-DE')}`;
+        if(d.length<1000)break;}
+      c=fillGaps(c.slice(0,want),ms);
+      const now=Date.now();if(c.length&&c[c.length-1].t+ms>now)c.pop();
+    }
+    if(c.length<KWF.WARM+H+50)throw new Error(`Zu wenig Kerzen in diesem Zeitraum (${c.length}). Gab es ${pretty(sym)} da schon?`);
+    info.textContent='KI rechnet …';await new Promise(r=>setTimeout(r,20));if(run!==BT.run)return;
+    const r=simulate(c,m,tf,st),si=seenInfo(m,mcls(sym),tf,r.from,r.to);
+    BT.res=Object.assign(r,si,{sym,tf,H});BT.c=c;
+    info.innerHTML=`<b>${esc(pretty(sym))}</b> · ${TF_LABEL[tf]}-Kerzen · ${dfFull.format(r.from)} – ${dfFull.format(r.to)} · Horizont ${H} Kerzen<br>`+
+      (si.overlap?`⚠️ <b>Dieser Zeitraum lag (teilweise) in den Trainingsdaten</b> der KI (${dfDate.format(si.lo)} – ${dfDate.format(si.hi)}). Das Ergebnis ist deshalb zu optimistisch. Ehrlich ist nur ein Zeitraum davor oder nach ${dfDate.format(m.valEnd*1000-864e5)}.`
+        :'✅ <b>Ehrlicher Test:</b> Diese Kerzen hat die KI beim Training nie gesehen.');
+    const st2=[['KI-Strategie',sign(r.strat*100)+' %',r.strat],['Nur Kaufen & Halten',sign(r.bh*100)+' %',r.bh],['Trefferquote',pct(r.acc),r.acc-r.base],['Immer gleich raten',pct(r.base)],
+      ['Treffer bei Signalen',r.sigAcc==null?'–':pct(r.sigAcc),r.sigAcc==null?0:r.sigAcc-.5],['Trades · davon Gewinner',`${r.trades} · ${r.trades?pct(r.wins/r.trades,0):'–'}`],['Max. Verlust vom Hoch',pct(-r.dd),-1],['Getestete Kerzen',r.n.toLocaleString('de-DE')]];
+    $('#btStats').innerHTML=st2.map(([k,v,s])=>`<div><span>${k}</span><b class="${s==null?'':s>=0?'up':'dn'}">${v}</b></div>`).join('');
+    drawBT();
+  }catch(e){if(run===BT.run)info.textContent='Fehler: '+e.message;}
+}
+function drawBT(){
+  const cv=$('#btc');if(!cv||$('#bt').hidden)return;const r=BT.res,c=BT.c;
+  const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;cv.width=w*dpr;cv.height=h*dpr;
+  const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,w,h);
+  if(!r||!c)return;
+  const s0=r.s0,n=c.length,hP=h*.62,top=8,L=8,R=w-62,X=i=>L+(i-s0)/(n-1-s0)*(R-L);
+  let lo=Infinity,hi=-Infinity;for(let i=s0;i<n;i++){lo=Math.min(lo,c[i].l);hi=Math.max(hi,c[i].h);}
+  const Y=v=>top+(hi-v)/(hi-lo||1)*(hP-top-6);
+  // Positionen als Hintergrund
+  for(let i=s0;i<n;i++){if(!r.pos[i])continue;x.fillStyle=r.pos[i]>0?'rgba(61,220,151,.10)':'rgba(255,92,122,.10)';x.fillRect(X(i),top,Math.max(1,(R-L)/(n-s0)),hP-top);}
+  x.beginPath();for(let i=s0;i<n;i++){const px=X(i),py=Y(c[i].c);i>s0?x.lineTo(px,py):x.moveTo(px,py);}x.strokeStyle='#c9d1e0';x.lineWidth=1.3;x.stroke();
+  const idx=new Map();for(let i=s0;i<n;i++)idx.set(c[i].t,i);
+  for(const mk of r.marks){const i=idx.get(mk.t);if(i==null)continue;const px=X(i),buy=mk.side>0,py=buy?Y(c[i].l)+9:Y(c[i].h)-9;
+    x.fillStyle=buy?C.up:C.down;x.beginPath();if(buy){x.moveTo(px,py-5);x.lineTo(px+4,py+3);x.lineTo(px-4,py+3);}else{x.moveTo(px,py+5);x.lineTo(px+4,py-3);x.lineTo(px-4,py-3);}x.fill();}
+  x.fillStyle=C.text;x.font='11px system-ui';x.textAlign='left';x.fillText(fmt(hi,decimals(hi)),R+6,Y(hi)+4);x.fillText(fmt(lo,decimals(lo)),R+6,Y(lo));
+  // Kapitalkurve
+  const e0=hP+16,e1=h-18;let a=Infinity,b=-Infinity;for(let i=s0;i<n;i++){a=Math.min(a,r.curve[i],r.bhc[i]);b=Math.max(b,r.curve[i],r.bhc[i]);}
+  const YE=v=>e0+(b-v)/(b-a||1)*(e1-e0);
+  x.strokeStyle='#2a3142';x.setLineDash([3,3]);x.beginPath();x.moveTo(L,YE(1));x.lineTo(R,YE(1));x.stroke();x.setLineDash([]);
+  const line=(arr,col,lw)=>{x.beginPath();for(let i=s0;i<n;i++){const px=X(i),py=YE(arr[i]);i>s0?x.lineTo(px,py):x.moveTo(px,py);}x.strokeStyle=col;x.lineWidth=lw;x.stroke();};
+  line(r.bhc,'#6b7385',1.2);line(r.curve,'#9d8bff',2);
+  x.font='11px system-ui';x.fillStyle='#9d8bff';x.fillText('━ KI-Strategie '+sign(r.strat*100)+' %',L+4,e0-2);
+  x.fillStyle='#8a93a6';x.fillText('━ Kaufen & Halten '+sign(r.bh*100)+' %',L+170,e0-2);
+  x.fillStyle=C.text;x.fillText(dfFull.format(r.from),L,h-4);x.textAlign='right';x.fillText(dfFull.format(r.to),R,h-4);
+  x.textAlign='left';x.fillStyle='#8a93a6';x.fillText('▲ KI kauft (Long)  ▼ KI verkauft (Short) · grün/rot hinterlegt = Position offen',L+4,top+10);
+}
+$('#btClose').onclick=()=>{$('#bt').hidden=true;};
+$('#bt').addEventListener('click',e=>{if(e.target.id==='bt')$('#bt').hidden=true;const b=e.target.closest('#btPre button');
+  if(b){if(b.dataset.d){$('#btFrom').value=b.dataset.d;}else{const d=new Date(Date.now()-TF[$('#btTf').value]*(+$('#btN').value+300));$('#btFrom').value=d.toISOString().slice(0,10);}runBT();}});
+$('#btRun').onclick=runBT;
+window.addEventListener('resize',()=>drawBT());
 
 /* ================= UI ================= */
 function setSymbol(s,silent){
   const prev=S.symbol;S.symbol=s;store.set('sym',s);$('#sym').value=s;lastHeaderPrice=0;
   $$('.row').forEach(r=>r.classList.toggle('active',r.dataset.s===s));
+  const wm=isStock(s)?'stock':'crypto';if(S.wmk!==wm){S.wmk=wm;store.set('wmk',wm);buildWatch();}
   $('#oPrice').value='';$('#oTp').value='';$('#oSl').value='';
   updateStar();loadSymbol(silent?null:prev);
 }
@@ -1282,10 +1491,10 @@ function buildUI(){
   $('#sym').addEventListener('keydown',e=>{
     if(e.key!=='Enter')return;
     let s=e.target.value.trim().toUpperCase().replace(/[^A-Z0-9]/g,'');if(!s)return;
-    if(s.length<=4||!QUOTES.test(s))s+='USDT';
+    if(!isStock(s)&&(s.length<=4||!QUOTES.test(s)))s+='USDT';
     e.target.blur();setSymbol(s);
   });
-  $('#sym').addEventListener('change',e=>{const s=e.target.value.trim().toUpperCase();if(S.tickers[s]&&s!==S.symbol)setSymbol(s);});
+  $('#sym').addEventListener('change',e=>{const s=e.target.value.trim().toUpperCase();if((S.tickers[s]||isStock(s))&&s!==S.symbol)setSymbol(s);});
   $('#sym').addEventListener('focus',e=>e.target.select());
   $('#star').onclick=()=>toggleWatch(S.symbol);
 
@@ -1293,6 +1502,7 @@ function buildUI(){
   for(const tf of Object.keys(TF)){const b=document.createElement('button');b.textContent=TF_LABEL[tf];b.dataset.tf=tf;
     b.onclick=()=>{S.interval=tf;store.set('tf',tf);tfs.querySelectorAll('button').forEach(x=>x.classList.toggle('active',x.dataset.tf===tf));loadSymbol();};
     if(tf===S.interval)b.classList.add('active');tfs.appendChild(b);}
+  syncTf();fillDatalist();
 
   $('#ctype').value=S.type;
   $('#ctype').onchange=e=>{S.type=e.target.value;store.set('type',S.type);req();};
