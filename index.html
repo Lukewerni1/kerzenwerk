@@ -236,6 +236,7 @@ body.kimode #app{grid-template-columns:minmax(0,1fr) 340px}
 .tgl i::after{content:"";position:absolute;left:2px;top:2px;width:12px;height:12px;border-radius:50%;background:#8a919c;transition:.15s}
 .tgl input:checked+i{background:var(--accent)}.tgl input:checked+i::after{left:14px;background:#fff}
 .tgl small{display:block;color:var(--muted);font-size:11px;margin-top:2px}
+.sclist{margin-top:4px;font-size:12px}.scr{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid var(--line);cursor:pointer}.scr:hover{color:#fff}.scr small{color:var(--muted)}
 .note{color:var(--muted);font-size:11px;line-height:1.5;margin:6px 0 0}
 .bL,.bS,.bN{padding:8px;font-weight:600;border-radius:3px}
 .bL{background:var(--up);color:#04140c}.bS{background:var(--down);color:#1d0309}.bN{background:#232a35;border-color:var(--line)}
@@ -1346,7 +1347,7 @@ const mcls=s=>{const k=kindOf(s);return k==='crypto'||k==='perp'?'crypto':k;};  
 const grp=(s,tf)=>mcls(s)+'|'+tf;
 function thrOf(m,s,tf,lv){const t=m.th[lv||AI.freq]||{};return t[grp(s,tf)]??t['*']??9;}
 function proFeats(c,tf,s){const n=c.length,o=new Float64Array(n),h=new Float64Array(n),l=new Float64Array(n),cl=new Float64Array(n),v=new Float64Array(n),tb=new Float64Array(n),t=new Float64Array(n);
-  for(let i=0;i<n;i++){const k=c[i];o[i]=k.o;h[i]=k.h;l[i]=k.l;cl[i]=k.c;v[i]=k.v;tb[i]=k.tb>=0?k.tb:NaN;t[i]=k.t/1000;}
+  const cr=mcls(s)==='crypto';for(let i=0;i<n;i++){const k=c[i];o[i]=k.o;h[i]=k.h;l[i]=k.l;cl[i]=k.c;v[i]=k.v;tb[i]=cr&&k.tb>=0?k.tb:NaN;t[i]=k.t/1000;}
   return {X:KWP.compute(o,h,l,cl,v,tb,t,PRO_TF[tf],mcls(s)),atr:KWP.atrArr(h,l),o,h,l,c:cl};}
 const pR=(m,X,i)=>[KWP.predict(m.long,X,i),KWP.predict(m.short,X,i)];
 /* ---- Trade-Planer: Stop 1,5 ATR, bei +1 R Hälfte schließen und Stop auf Einstand, Ziel 2,5 R ---- */
@@ -1354,12 +1355,12 @@ const AI_PROF={vorsichtig:{name:'Vorsichtig',risk:.005,maxLev:5,mPct:.25},normal
 const LEVS=[1,2,3,5,10,20,50,100];
 /* Profi-Regel: liegt das Konto über 10 % unter seinem Hoch, nur halbes Risiko */
 function ddScale(){const pk=Math.max(T.start,...T.eq.map(x=>x[1]));return equity()<pk*0.9?0.5:1;}
-function makePlan(side,price,atr,bal,prof,scale=1){
-  const pr=AI_PROF[prof]||AI_PROF.normal,P=KWP.plan(side,price,atr),dSl=P.d/price;
+function makePlan(side,price,atr,bal,prof,scale=1,mcap){
+  const pr=AI_PROF[prof]||AI_PROF.normal,P=KWP.plan(side,price,atr),dSl=P.d/price,mp=Math.min(pr.mPct,mcap||1);
   let notional=pr.risk*scale*bal/(dSl+2*FEE);
-  const levMax=Math.max(1,Math.min(pr.maxLev,Math.floor(0.95/(1.6*dSl))||1));
-  let lev=Math.max(1,Math.min(levMax,Math.ceil(notional/(pr.mPct*bal))));lev=LEVS.filter(l=>l<=lev).pop()||1;
-  let margin=notional/lev;if(margin>pr.mPct*bal){margin=pr.mPct*bal;notional=margin*lev;}
+  const levMax=Math.max(1,Math.min(pr.maxLev,Math.floor(0.95/(1.6*dSl))||1)),ok=LEVS.filter(l=>l<=levMax),need=notional/(mp*bal);
+  const lev=ok.find(l=>l>=need)||ok[ok.length-1]||1;
+  let margin=notional/lev;if(margin>mp*bal){margin=mp*bal;notional=margin*lev;}
   const risk=notional*(dSl+2*FEE),gain=notional*dSl*(KWP.M.part*KWP.M.be+(1-KWP.M.part)*KWP.M.tp)-notional*2*FEE;
   return {side,price,atr,prof,sl:P.sl,be:P.be,tp:P.tp,d:P.d,lev,margin,notional,qty:notional/price,risk,gain,crv:gain/risk,dSl,dTp:KWP.M.tp*dSl,dBe:KWP.M.be*dSl,
     liq:price*(1-side*0.95/lev),riskPct:risk/bal};
@@ -1447,13 +1448,121 @@ function aiPredict(silent){
 }
 function aiAutoTrade(sig){
   if(!AI.auto||!sig||!AI.plan||UI.mode!=='ki')return;
-  if(T.pos.some(p=>p.ai&&p.sym===S.symbol))return;          // wie im Test: je Markt höchstens ein Trade gleichzeitig
+  if(aiCanOpen(S.symbol))return;          // wie im Test: je Markt ein Trade, max. 6 Positionen, davon 3 Krypto
   aiExecPlan(true);
 }
-function aiTimeExit(){const price=priceOf(S.symbol);if(!price)return;let ch=false;
-  for(const p of T.pos.slice())if(p.ai&&p.exp&&p.sym===S.symbol&&Date.now()>=p.exp){closePos(p.id,price,'time');ch=true;}
-  if(ch){saveAcct();renderPortfolio(true);}}
 function aiOnNewCandle(){aiTimeExit();if(UI.mode!=='ki')return;AI.newSince++;if(AI.state==='ready'&&AI.newSince>=300)aiTrain();else aiPredict(false);}
+
+/* ================= KI-Scanner: alle trainierten Märkte gleichzeitig (wie im Portfolio-Test) ================= */
+const SC_COINS=['BTC','ETH','SOL','BNB','XRP','DOGE','ADA','AVAX','LINK','LTC','TRX','DOT','BCH','ETC','ATOM','NEAR','UNI','AAVE','FIL','APT','ARB','OP','INJ','SUI'];
+const SC_STOCKS=['AAPL','MSFT','NVDA','AMZN','GOOGL','META','TSLA','AVGO','NFLX','AMD','ADBE','CSCO','INTC','QCOM','AMAT','MU','LRCX','ASML','PANW','CRWD','PYPL','PLTR','COIN','MSTR','ARM','SMCI','HOOD','APP','ORCL','TSM','JPM','V','WMT',
+  'XOM','LLY','UNH','BAC','DIS','UBER','COST','BABA','NVO','CRM','IBM','GS','KO','MCD','NKE','PFE','SHOP','QQQ','SPY','IWM','SMH','XLE','TQQQ','GLD','SLV','GDX','EWJ','EWY','EWZ','FEZ'];
+const SC_CMD=['XAU','XAG','XPT','XPD','COPPER','CL','BZ','NATGAS'];
+const SC_MAXPOS=6,SC_MAXCRYPTO=3,SC_MCAP=.15;   // wie im Test: max. 6 Positionen, davon 3 Krypto; Einsatz je Trade max. 15 % des Kontos
+const scMarkets=()=>[...SC_COINS.map(c=>[c,'crypto']),...SC_STOCKS.filter(s=>isStock(s)||FUTI[s+'USDT.P']).map(s=>[s,'stock']),...SC_CMD.filter(b=>FUTI[b+'USDT.P']).map(b=>[b,'cmd'])];
+/* Datenquelle je Markt und Zeitrahmen: 1h/4h über die liquiden Binance-Futures (Kraken-xStocks haben dort oft Stunden ohne Handel), 1T über xStocks (längere Historie) */
+function scSym(t,cls,tf){
+  if(cls==='crypto')return t+'USDT';
+  const p=FUTI[t+'USDT.P']?t+'USDT.P':null;
+  if(cls==='cmd')return p;
+  if(tf==='1d')return isStock(t)?t:p;
+  return p||(isStock(t)?t:null);}
+/* Zu kurze Historie? Dann dieselbe Aktie über die andere Quelle (xStock <-> Future) */
+const scAlt=s=>isPerp(s)&&FUTI[s]&&isStock(FUTI[s].b)?FUTI[s].b:isStock(s)&&FUTI[s+'USDT.P']?s+'USDT.P':null;
+const SC={on:store.get('scOn',false),done:{},fail:{},q:[],qs:new Set(),runKr:0,runBn:0,lastKr:0,sig:store.get('scSig',[]),best:{},short:{},alt:{},err:0,scanned:0,clock:null,rt:0};
+function scJobs(){const m=PM;if(!m)return [];const en=m.enabled&&m.enabled[AI.freq]||{},out=[];
+  for(const [t,cls] of scMarkets())for(const tf of Object.keys(PRO_TF))if(en[cls+'|'+tf]){const s0=scSym(t,cls,tf);if(s0)out.push([SC.alt[s0+'|'+tf]||s0,tf]);}
+  return out;}
+/* Darf die KI hier noch einen Trade eröffnen? (gilt auch für den Einzel-Chart). Ein Markt = ein Basiswert, egal ob Spot, xStock oder Future */
+function aiCanOpen(s){const ai=T.pos.filter(p=>p.ai),u=tickOf(s);
+  if(ai.some(p=>tickOf(p.sym)===u))return 'schon offen';
+  if(ai.length>=SC_MAXPOS)return `schon ${SC_MAXPOS} Positionen offen`;
+  if(mcls(s)==='crypto'&&ai.filter(p=>mcls(p.sym)==='crypto').length>=SC_MAXCRYPTO)return `schon ${SC_MAXCRYPTO} Krypto-Positionen offen`;
+  return '';}
+async function scFetch(s,tf){
+  if(isKr(s))return fillGaps(await krKlines(s,tf),TF[tf]);
+  return (await bnK(s,tf,'&limit=1000')).map(parseK);}
+async function scJob(s,tf,due){
+  const key=s+'|'+tf,ms=TF[tf];
+  try{
+    const m=await getPro(),all=await scFetch(s,tf),now=Date.now(),c=all.filter(k=>k.t+ms<=now);
+    SC.done[key]=due;delete SC.fail[key];SC.scanned++;
+    if(c.length<=KWP.WARM+5){SC.short[key]=c.length;const a=scAlt(s);if(a&&!SC.alt[key])SC.alt[key]=a;return;}delete SC.short[key];
+    const i=c.length-1,closeT=c[i].t+ms,{X,atr}=proFeats(c,tf,s),[rl,rs]=pR(m,X,i),q=Math.max(rl,rs),side=rl>=rs?1:-1,thr=thrOf(m,s,tf);
+    const quiet=c.slice(-20).filter(k=>!(k.v>0)).length>=10;
+    SC.best[key]={s,tf,q,side,thr,t:closeT,quiet};
+    if(quiet||q<thr)return;
+    const e={s,tf,side,q,t:closeT,st:''};
+    if(SC.sig.some(x=>x.s===s&&x.tf===tf&&x.t===closeT))return;
+    const price=priceOf(s)||all[all.length-1].c;
+    if(now-closeT>ms/4)e.st='Kerze schon zu alt';
+    else if(!SC.on)e.st='Scanner aus';
+    else e.st=aiCanOpen(s)||scOpen(s,tf,side,price,atr[i],closeT,q);
+    SC.sig.unshift(e);if(SC.sig.length>40)SC.sig.length=40;store.set('scSig',SC.sig);
+  }catch(err){SC.err++;const f=SC.fail[key]=(SC.fail[key]||0)+1;if(f>=3){SC.done[key]=due;delete SC.fail[key];}}
+}
+function scOpen(s,tf,side,price,atr,closeT,q){
+  const pl=makePlan(side,price,atr,equity(),AI.prof,ddScale(),SC_MCAP),margin=Math.floor(pl.margin*100)/100;
+  if(margin<1||margin+margin*pl.lev*FEE>T.bal)return 'nicht genug Spielgeld';
+  const d=decimals(price),r=v=>+v.toFixed(d);
+  openPos(s,side,price,margin,pl.lev,r(pl.tp),r(pl.sl),false,true);
+  const np=T.pos[T.pos.length-1];np.be=r(pl.be);np.exp=closeT+KWP.tmax(PRO_TF[tf])*TF[tf];np.aiTf=tf;np.sc=1;
+  if(isKr(s))krTick([s]);
+  toast(`KI-Scanner: ${side>0?'Long':'Short'} ${pretty(s)} (${TF_LABEL[tf]}, erwartet ${sign(q,2)} R)`);
+  saveAcct();renderPortfolio(true);req();
+  return 'eröffnet';
+}
+/* Zeitlimit für alle KI-Positionen, egal welcher Markt gerade im Chart ist */
+function aiTimeExit(){let ch=false;const now=Date.now();
+  for(const p of T.pos.slice())if(p.ai&&p.exp&&now>=p.exp){const price=priceOf(p.sym);if(price){closePos(p.id,price,'time');ch=true;}}
+  if(ch){saveAcct();renderPortfolio(true);}}
+function scSchedule(){
+  if(!SC.on||!PM)return;const now=Date.now();
+  for(const [s,tf] of scJobs()){const key=s+'|'+tf,ms=TF[tf],due=Math.floor(now/ms)*ms;   // Schluss der letzten fertigen Kerze (UTC)
+    if(SC.qs.has(key)||(SC.done[key]||0)>=due||now<due+15e3)continue;
+    if(SC.fail[key]&&now-(SC.fail['t'+key]||0)<6e4)continue;
+    SC.qs.add(key);SC.q.push([s,tf,due]);}
+}
+function scPump(){
+  const now=Date.now();
+  for(let k=0;k<SC.q.length;k++){const [s,tf,due]=SC.q[k],kr=isKr(s);
+    if(kr?(SC.runKr||now-SC.lastKr<1300):SC.runBn>=3)continue;
+    SC.q.splice(k--,1);if(kr){SC.runKr++;SC.lastKr=now;}else SC.runBn++;
+    scJob(s,tf,due).finally(()=>{const key=s+'|'+tf;SC.qs.delete(key);if(SC.fail[key])SC.fail['t'+key]=Date.now();
+      if(kr){SC.runKr--;SC.lastKr=Date.now();}else SC.runBn--;scDirty=true;});
+    if(kr&&SC.runKr)continue;}
+}
+let scDirty=false;
+function scTick(){aiTimeExit();if(!SC.on)return;scSchedule();scPump();
+  if(scDirty&&UI.mode==='ki'&&Date.now()-SC.rt>1500){scDirty=false;SC.rt=Date.now();renderAI();}}
+/* Takt über einen Worker: läuft auch weiter, wenn der Tab im Hintergrund ist (normale Timer drosselt der Browser dort auf 1x pro Minute) */
+function scStartClock(){if(SC.clock)return;
+  try{const w=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),1000)'],{type:'text/javascript'})));w.onmessage=scTick;SC.clock=w;}
+  catch{SC.clock=setInterval(scTick,1000);}}
+async function scSet(on){
+  SC.on=on;store.set('scOn',on);
+  if(on){try{await getPro();}catch(e){toast(e.message);}
+    const n=scJobs().length;toast(`KI handelt jetzt auf allen Märkten: ${scMarkets().length} Märkte, ${n} Markt-Zeitrahmen-Kombinationen (${FREQ[AI.freq]}, Risiko ${AI_PROF[AI.prof].name})`);}
+  else{SC.q=[];SC.qs.clear();toast('KI-Scanner aus. Offene KI-Positionen laufen mit Stop, Ziel und Zeitlimit weiter.');}
+  renderAI();}
+function scHtml(){
+  const jobs=PM?scJobs():[],n=jobs.length,done=jobs.filter(([s,tf])=>SC.done[s+'|'+tf]).length,ai=T.pos.filter(p=>p.ai);
+  const byCls={crypto:0,stock:0,cmd:0};for(const [,c] of scMarkets())byCls[c]++;
+  let h=`<section class="ksec"><h4>Alle Märkte gleichzeitig</h4>
+    <label class="tgl"><input type="checkbox" id="scOn"${SC.on?' checked':''}><i></i><span>KI handelt auf allen Märkten<small>Sie prüft ${byCls.crypto} Kryptos, ${byCls.stock} Aktien/ETFs und ${byCls.cmd} Rohstoffe nach jeder fertigen Kerze auf allen Zeitrahmen, die im Test Gewinn gebracht haben, und handelt die Signale mit Spielgeld. So wurde auch das Halbjahres-Ergebnis getestet. Der Tab muss dafür offen bleiben.</small></span></label>`;
+  if(SC.on){
+    const busy=SC.q.length+SC.runKr+SC.runBn;
+    h+=kv([['Geprüft',busy?`${done} / ${n} <small>läuft …</small>`:`${n} von ${n} <small>aktuell</small>`],
+      ['KI-Positionen offen',`${ai.length} / ${SC_MAXPOS} <small>davon Krypto ${ai.filter(p=>mcls(p.sym)==='crypto').length} / ${SC_MAXCRYPTO}</small>`],
+      ...(()=>{const k=jobs.filter(([s,tf])=>SC.short[s+'|'+tf]).length;return k?[['Noch zu kurze Historie',`${k} <small>(junge Märkte, v. a. 1T)</small>`]]:[];})(),
+      ...(SC.err?[['Abruf-Fehler',String(SC.err)]]:[])]);
+    const top=Object.values(SC.best).filter(b=>!b.quiet&&b.thr<50&&jobs.some(([s,tf])=>s===b.s&&tf===b.tf)).sort((a,b)=>(b.q-b.thr)-(a.q-a.thr)).slice(0,5);
+    if(top.length)h+=`<p class="note" style="margin-top:10px">Am nächsten an einem Signal:</p><div class="sclist">${top.map(b=>`<div class="scr" data-scs="${esc(b.s)}" data-sctf="${b.tf}"><span>${esc(pretty(b.s))} <small>${TF_LABEL[b.tf]}</small></span><span class="${b.q>=b.thr?(b.side>0?'up':'dn'):''}">${b.side>0?'Long':'Short'} ${sign(b.q,2)} R <small>ab ${sign(b.thr,2)}</small></span></div>`).join('')}</div>`;
+  }
+  if(SC.sig.length)h+=`<p class="note" style="margin-top:10px">Letzte Signale:</p><div class="sclist">${SC.sig.slice(0,12).map(e=>`<div class="scr" data-scs="${esc(e.s)}" data-sctf="${e.tf}"><span><b class="${e.side>0?'up':'dn'}">${e.side>0?'Long':'Short'}</b> ${esc(pretty(e.s))} <small>${TF_LABEL[e.tf]} · ${dfTime.format(e.t)}${Date.now()-e.t>864e5?' · '+dfDate.format(e.t).slice(0,6):''}</small></span><span><small>${esc(e.st)}</small></span></div>`).join('')}</div>`;
+  else if(SC.on)h+=`<p class="note">Noch kein Signal. Bei „Selten“ gibt es über alle Märkte zusammen im Schnitt nur etwa 3 bis 8 Trades pro Woche.</p>`;
+  return h+'</section>';
+}
 function aiReset(){AI.run++;AI.model=null;AI.pred=null;AI.plan=null;AI.test=null;AI.marks=[];AI.live=[];AI.lastSig=null;AI.state='idle';}
 
 /* ---- News & Stimmung ---- */
@@ -1549,7 +1658,7 @@ function renderAI(){
   if(on){if(!p){badge.className='';badge.textContent='Analyse …';}
     else{badge.className=p.sig>0?'long':p.sig<0?'short':'';badge.textContent=`KI ${p.sig>0?'LONG':p.sig<0?'SHORT':'WARTEN'} ${sign(p.q,2)} R`;}}
   const el=$('#ai');if(el.hidden||!on)return;
-  const M=AI.model;let h='';
+  const M=AI.model;let h=scHtml();
   if(AI.state==='tf')h+=`<section class="ksec"><h4>Zeitrahmen</h4><p class="note">Die Profi-KI handelt auf <b>5m, 15m, 1h, 4h und 1T</b>. Auf ${TF_LABEL[S.interval]}-Kerzen ${S.interval==='1w'?'gibt es zu wenig Daten zum Lernen':'fressen Gebühren und Slippage jeden Vorteil: schon auf 5m kostet ein Trade im Schnitt rund 0,5 R'}.</p>
     <div class="two"><button class="bN" data-tf="1h">Auf 1h wechseln</button><button class="bN" data-tf="4h">Auf 4h wechseln</button></div></section>`;
   if(AI.state==='loading')h+=`<section class="ksec"><p class="note">Lade Modell und analysiere ${esc(pretty(S.symbol))} …</p></section>`;
@@ -1587,13 +1696,15 @@ function renderAI(){
   const sc=el.scrollTop;el.innerHTML=h;el.scrollTop=sc;
 }
 $('#ai').addEventListener('change',e=>{
+  if(e.target.id==='scOn'){scSet(e.target.checked);return;}
   if(e.target.id==='aiShow'){AI.show=e.target.checked;store.set('aiShow',AI.show);req();}
   if(e.target.id==='aiAuto'){AI.auto=e.target.checked;store.set('aiAuto',AI.auto);toast(AI.auto?`Automatisches Handeln an (Risiko ${AI_PROF[AI.prof].name}, Häufigkeit ${FREQ[AI.freq]})`:'Automatisches Handeln aus');if(AI.auto&&AI.pred)aiAutoTrade(AI.pred.sig);}
 });
-$('#ai').addEventListener('click',e=>{const id=e.target.id;if(id==='aiBT')openBT();if(id==='aiExec')aiExecPlan(false);if(id==='aiTicket')aiToTicket();
+$('#ai').addEventListener('click',e=>{const id=e.target.id;
+  const sr=e.target.closest('[data-scs]');if(sr){const tf=sr.dataset.sctf;if(sr.dataset.scs!==S.symbol)setSymbol(sr.dataset.scs);const b=document.querySelector(`#tfs button[data-tf="${tf}"]`);if(b&&S.interval!==tf)b.click();return;}if(id==='aiBT')openBT();if(id==='aiExec')aiExecPlan(false);if(id==='aiTicket')aiToTicket();
   const tb=e.target.closest('[data-tf]');if(tb){const b=document.querySelector(`#tfs button[data-tf="${tb.dataset.tf}"]`);if(b)b.click();return;}
   const b=e.target.closest('.sg button');if(!b)return;const k=b.parentElement.dataset.k,v=b.dataset.v;
-  if(k==='freq'){AI.freq=v;store.set('aiFreq',v);}if(k==='prof'){AI.prof=v;store.set('aiProf',v);}
+  if(k==='freq'){AI.freq=v;store.set('aiFreq',v);SC.done={};}if(k==='prof'){AI.prof=v;store.set('aiProf',v);}
   aiReset();aiTrain();});
 $('#aiBadge').addEventListener('click',()=>showSTab('ai'));
 /* ---- Modus: Trading / KI ---- */
@@ -1837,6 +1948,7 @@ function buildUI(){
 buildUI();buildWatch();document.body.classList.toggle('kimode',UI.mode==='ki');$$('#modeSw button').forEach(b=>b.classList.toggle('active',b.dataset.m===UI.mode));if(UI.mode==='ki')showSTab('ai');
 loadSymbol();initTickers();renderPortfolio(true);loadNews();setInterval(loadNews,10*6e4);
 setInterval(req,1000);                                   // Countdown
+scStartClock();if(SC.on)getPro().then(()=>{renderAI();}).catch(()=>{});
 setInterval(()=>{if(S.type==='line'||S.type==='area')req();},60); // Puls
 setInterval(()=>renderPortfolio(false),500);             // Live-G/V
 </script>
