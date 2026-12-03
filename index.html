@@ -207,6 +207,20 @@ td a:hover{color:#8fb4ff}
 #btStats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}
 #btStats div{background:var(--panel2);border:1px solid var(--line);border-radius:3px;padding:6px 9px}
 #btStats span{display:block;color:var(--muted);font-size:10.5px}#btStats b{font-size:15px;font-variant-numeric:tabular-nums}
+#btMore h5{margin:14px 0 6px;font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:600}
+.btgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}
+.bttab{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}.bttab th{text-align:left;color:var(--muted);font-weight:500;font-size:11px;padding:4px 6px;border-bottom:1px solid var(--line)}
+.bttab td{padding:4px 6px;border-bottom:1px solid #161b24;white-space:nowrap}.bttl{max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:3px}
+#mk{position:fixed;inset:0;background:rgba(5,7,12,.7);z-index:40;display:flex;justify-content:center;align-items:flex-start;padding:50px 16px 16px}#mk[hidden]{display:none}
+.mkbox{width:min(860px,100%);max-height:calc(100vh - 70px);display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:14px 16px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.mktop{display:flex;gap:6px;margin-bottom:8px}.mktop input{flex:1;background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:3px;padding:7px 10px;font:inherit;font-size:13px}
+#mkList{overflow:auto;flex:1;min-height:0;padding-right:4px}
+.mkrow{display:flex;gap:10px;align-items:center;margin:4px 0 10px}.mkg{margin:6px 0 12px}.mkgh{display:flex;gap:10px;align-items:center;margin-bottom:6px;font-size:13px}.mkgh .mini{padding:3px 8px}
+.mkchips{display:flex;flex-wrap:wrap;gap:5px}
+.mkc{display:flex;flex-direction:column;align-items:flex-start;min-width:84px;max-width:150px;padding:5px 8px;border:1px solid var(--line);border-radius:3px;background:#14181f;color:var(--muted);font-size:12px;font-weight:600;text-decoration:line-through;text-decoration-color:#545b68}
+.mkc small{font-weight:400;font-size:10px;color:#5c6372;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:134px;text-decoration:none}
+.mkc.on{background:rgba(47,111,222,.14);border-color:rgba(47,111,222,.55);color:var(--text);text-decoration:none}.mkc.on small{color:var(--muted)}
+.mkfoot{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}.mkfoot .lbl{line-height:1.5}
 .msw{display:flex;border:1px solid var(--line);border-radius:3px;overflow:hidden;margin-right:4px;flex:none}
 .msw button{border-radius:0;padding:5px 12px;font-size:12px;color:var(--muted)}
 .msw button+button{border-left:1px solid var(--line)}
@@ -244,7 +258,7 @@ body.kimode #app{grid-template-columns:minmax(0,1fr) 340px}
 .bL:disabled,.bS:disabled{opacity:.5;cursor:default}
 .bN.wide{width:100%;margin-top:10px}
 @media(max-width:900px){
-  #btStats{grid-template-columns:1fr 1fr}.btcv{height:300px}
+  #btStats{grid-template-columns:1fr 1fr}.btcv{height:300px}.btgrid{grid-template-columns:1fr}
   html,body{overflow:auto;height:auto}
   #app{display:block;height:auto}
   #main{height:62vh}
@@ -365,17 +379,27 @@ body.kimode #app{grid-template-columns:minmax(0,1fr) 340px}
   </section>
 </div>
 <div id="toast"></div>
+<div id="mk" hidden><div class="mkbox">
+  <div class="bthead"><b>Märkte für die KI</b><button id="mkClose" title="Schließen">✕</button></div>
+  <div class="mktop"><input id="mkQ" placeholder="Markt suchen, z. B. BTC, Apple, Gold …" autocomplete="off"><button class="mini" data-mkall="1">Alle an</button><button class="mini" data-mkall="0">Alle aus</button></div>
+  <div id="mkList"></div>
+  <div class="mkfoot"><span id="mkSum" class="lbl"></span><button id="mkDone" class="buy" style="padding:7px 16px">Fertig</button></div>
+</div></div>
 <div id="bt" hidden><div class="btbox">
   <div class="bthead"><b>Backtest</b> <span class="mut" style="font-size:12px;font-weight:400">KI-Trades auf historischen Kursen, mit Gebühren, Stop-Loss und Take-Profit</span><button id="btClose" title="Schließen">✕</button></div>
-  <div class="btctl"><span>Wert <b id="btSym" style="color:var(--text)"></b></span>
-    <label>Kerzen <select id="btTf"></select></label>
+  <div class="btctl"><div class="msw" id="btMode"><button data-m="one">Dieser Markt</button><button data-m="all">Alle Märkte</button></div>
+    <span id="btSymW">Wert <b id="btSym" style="color:var(--text)"></b></span>
+    <label id="btTfL">Kerzen <select id="btTf"></select></label>
     <label>Start <input type="date" id="btFrom" min="2017-08-17"></label>
-    <label>Anzahl <select id="btN"><option>1000</option><option selected>3000</option><option>5000</option><option>10000</option></select></label>
+    <label id="btNL">Anzahl <select id="btN"><option>1000</option><option selected>3000</option><option>5000</option><option>10000</option></select></label>
+    <label id="btLenL">Dauer <select id="btLen"><option value="1">1 Monat</option><option value="3">3 Monate</option><option value="6">6 Monate</option><option value="0" selected>bis heute</option></select></label>
+    <button id="btMk" class="mini"></button>
     <button id="btRun" class="buy" style="padding:7px 16px">Starten</button></div>
   <div id="btPre"></div>
   <div id="btInfo" class="lbl"></div>
   <div class="btcv"><canvas id="btc"></canvas></div>
   <div id="btStats"></div>
+  <div id="btMore"></div>
 </div></div>
 <div id="ss" hidden><div class="ssbox" role="dialog" aria-label="Markt suchen">
   <div class="ssin"><svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg><input id="ssq" placeholder="Suchen: Bitcoin, Gold, Öl, EUR/USD, Apple, Nasdaq …" spellcheck="false" autocomplete="off"><button id="ssx" title="Schließen (Esc)">×</button></div>
@@ -1469,10 +1493,12 @@ function scSym(t,cls,tf){
   return p||(isStock(t)?t:null);}
 /* Zu kurze Historie? Dann dieselbe Aktie über die andere Quelle (xStock <-> Future) */
 const scAlt=s=>isPerp(s)&&FUTI[s]&&isStock(FUTI[s].b)?FUTI[s].b:isStock(s)&&FUTI[s+'USDT.P']?s+'USDT.P':null;
-const SC={on:store.get('scOn',false),done:{},fail:{},q:[],qs:new Set(),runKr:0,runBn:0,lastKr:0,sig:store.get('scSig',[]),best:{},short:{},alt:{},err:0,scanned:0,clock:null,rt:0};
-function scJobs(){const m=PM;if(!m)return [];const en=m.enabled&&m.enabled[AI.freq]||{},out=[];
-  for(const [t,cls] of scMarkets())for(const tf of Object.keys(PRO_TF))if(en[cls+'|'+tf]){const s0=scSym(t,cls,tf);if(s0)out.push([SC.alt[s0+'|'+tf]||s0,tf]);}
+const SC={on:store.get('scOn',false),off:new Set(store.get('scOff',[])),tfOff:new Set(store.get('scTfOff',[])),done:{},fail:{},q:[],qs:new Set(),runKr:0,runBn:0,lastKr:0,sig:store.get('scSig',[]),best:{},short:{},alt:{},err:0,scanned:0,clock:null,rt:0};
+function btJobs(m){if(!m)return [];const en=m.enabled&&m.enabled[AI.freq]||{},out=[];
+  for(const [t,cls] of scMarkets()){if(SC.off.has(t))continue;
+    for(const tf of Object.keys(PRO_TF))if(en[cls+'|'+tf]&&!SC.tfOff.has(tf)){const s0=scSym(t,cls,tf);if(s0)out.push([s0,tf]);}}
   return out;}
+const scJobs=()=>btJobs(PM).map(([s,tf])=>[SC.alt[s+'|'+tf]||s,tf]);
 /* Darf die KI hier noch einen Trade eröffnen? (gilt auch für den Einzel-Chart). Ein Markt = ein Basiswert, egal ob Spot, xStock oder Future */
 function aiCanOpen(s){const ai=T.pos.filter(p=>p.ai),u=tickOf(s);
   if(ai.some(p=>tickOf(p.sym)===u))return 'schon offen';
@@ -1549,7 +1575,10 @@ function scHtml(){
   const jobs=PM?scJobs():[],n=jobs.length,done=jobs.filter(([s,tf])=>SC.done[s+'|'+tf]).length,ai=T.pos.filter(p=>p.ai);
   const byCls={crypto:0,stock:0,cmd:0};for(const [,c] of scMarkets())byCls[c]++;
   let h=`<section class="ksec"><h4>Alle Märkte gleichzeitig</h4>
-    <label class="tgl"><input type="checkbox" id="scOn"${SC.on?' checked':''}><i></i><span>KI handelt auf allen Märkten<small>Sie prüft ${byCls.crypto} Kryptos, ${byCls.stock} Aktien/ETFs und ${byCls.cmd} Rohstoffe nach jeder fertigen Kerze auf allen Zeitrahmen, die im Test Gewinn gebracht haben, und handelt die Signale mit Spielgeld. So wurde auch das Halbjahres-Ergebnis getestet. Der Tab muss dafür offen bleiben.</small></span></label>`;
+    <label class="tgl"><input type="checkbox" id="scOn"${SC.on?' checked':''}><i></i><span>KI handelt auf allen Märkten<small>Sie prüft die gewählten Märkte (von ${byCls.crypto} Kryptos, ${byCls.stock} Aktien/ETFs und ${byCls.cmd} Rohstoffen) nach jeder fertigen Kerze auf allen Zeitrahmen, die im Test Gewinn gebracht haben, und handelt die Signale mit Spielgeld. So wurde auch das Halbjahres-Ergebnis getestet. Der Tab muss dafür offen bleiben.</small></span></label>`;
+  const cu=tickOf(S.symbol),cuIn=scMarkets().some(([t])=>t===cu),tfo=[...SC.tfOff].map(tf=>TF_LABEL[tf]);
+  h+=`<div class="krow" style="margin-top:8px"><span>Märkte: <b style="color:var(--text)">${mkOnCount()} von ${scMarkets().length}</b> an${tfo.length?' · ohne '+tfo.join(', '):''}</span><span style="display:flex;gap:6px"><button class="mini" id="scMk">Märkte wählen</button><button class="mini" id="scBT">Portfolio-Backtest</button></span></div>`;
+  if(cuIn)h+=`<label class="tgl" style="margin-top:2px"><input type="checkbox" id="scCur"${SC.off.has(cu)?'':' checked'}><i></i><span>Auf ${esc(cu)} handeln</span></label>`;
   if(SC.on){
     const busy=SC.q.length+SC.runKr+SC.runBn;
     h+=kv([['Geprüft',busy?`${done} / ${n} <small>läuft …</small>`:`${n} von ${n} <small>aktuell</small>`],
@@ -1562,6 +1591,150 @@ function scHtml(){
   if(SC.sig.length)h+=`<p class="note" style="margin-top:10px">Letzte Signale:</p><div class="sclist">${SC.sig.slice(0,12).map(e=>`<div class="scr" data-scs="${esc(e.s)}" data-sctf="${e.tf}"><span><b class="${e.side>0?'up':'dn'}">${e.side>0?'Long':'Short'}</b> ${esc(pretty(e.s))} <small>${TF_LABEL[e.tf]} · ${dfTime.format(e.t)}${Date.now()-e.t>864e5?' · '+dfDate.format(e.t).slice(0,6):''}</small></span><span><small>${esc(e.st)}</small></span></div>`).join('')}</div>`;
   else if(SC.on)h+=`<p class="note">Noch kein Signal. Bei „Selten“ gibt es über alle Märkte zusammen im Schnitt nur etwa 3 bis 8 Trades pro Woche.</p>`;
   return h+'</section>';
+}
+
+/* ================= Marktauswahl: KI-Handel je Markt und Zeitrahmen an/aus (Scanner + Portfolio-Backtest) ================= */
+const MKG=[['crypto','Krypto'],['stock','Aktien & ETFs'],['cmd','Rohstoffe']];
+const mkName=(t,cls)=>cls==='crypto'?(COIN_N[t]||''):cls==='stock'?(STOCKS[t]||(FUTI[t+'USDT.P']||{}).n||''):((FUTI[t+'USDT.P']||{}).n||'');
+const mkOnCount=()=>scMarkets().filter(([t])=>!SC.off.has(t)).length;
+function mkSave(){store.set('scOff',[...SC.off]);store.set('scTfOff',[...SC.tfOff]);mkRender();renderAI();btMkLabel();
+  if(BT.mode==='all'&&!$('#bt').hidden&&(BT.all||BT.run)){BT.run++;BT.all=null;drawBT();$('#btStats').innerHTML='';$('#btMore').innerHTML='';$('#btInfo').innerHTML='Marktauswahl geändert. <b>„Starten“</b> klicken, um neu zu testen.';}}
+function mkOpen(){$('#mk').hidden=false;$('#mkQ').value='';mkRender();setTimeout(()=>$('#mkQ').focus(),30);}
+function mkRender(){
+  if($('#mk').hidden)return;
+  const q=$('#mkQ').value.trim().toLowerCase(),en=(PM&&PM.enabled&&PM.enabled[AI.freq])||{},all=scMarkets();
+  const tfs=Object.keys(PRO_TF).filter(tf=>MKG.some(([c])=>en[c+'|'+tf]));
+  let h=`<div class="mkrow"><span class="lbl">Zeitrahmen</span><div class="mkchips">${tfs.map(tf=>{const on=!SC.tfOff.has(tf),w=MKG.filter(([c])=>en[c+'|'+tf]).map(x=>x[1].split(' ')[0]).join(', ');
+    return `<button class="mkc${on?' on':''}" data-mktf="${tf}">${TF_LABEL[tf]}<small>${w}</small></button>`;}).join('')}</div></div>`;
+  if(!tfs.length)h=`<p class="note">Modell wird geladen …</p>`;
+  for(const [g,gl] of MKG){const ms=all.filter(([,c])=>c===g),on=ms.filter(([t])=>!SC.off.has(t)).length;
+    const vis=ms.filter(([t])=>!q||t.toLowerCase().includes(q)||mkName(t,g).toLowerCase().includes(q));if(!vis.length)continue;
+    const gtf=Object.keys(PRO_TF).filter(tf=>en[g+'|'+tf]&&!SC.tfOff.has(tf)).map(tf=>TF_LABEL[tf]).join(', ')||'keine';
+    h+=`<div class="mkg"><div class="mkgh"><b>${gl}</b><span class="lbl">${on} von ${ms.length} an · handelt auf ${gtf}</span><span style="flex:1"></span>
+      <button class="mini" data-mkg="${g}" data-v="1">Alle an</button><button class="mini" data-mkg="${g}" data-v="0">Alle aus</button></div>
+      <div class="mkchips">${vis.map(([t])=>`<button class="mkc${SC.off.has(t)?'':' on'}" data-mk="${esc(t)}" title="${esc(mkName(t,g))}">${esc(t)}<small>${esc(mkName(t,g))}</small></button>`).join('')}</div></div>`;}
+  $('#mkList').innerHTML=h;
+  $('#mkSum').innerHTML=`<b>${mkOnCount()}</b> von ${all.length} Märkten an · gilt für „KI handelt auf allen Märkten“ und den Portfolio-Backtest. Offene Positionen in ausgeschalteten Märkten laufen mit Stop, Ziel und Zeitlimit zu Ende.`;
+}
+$('#mk').addEventListener('click',e=>{
+  if(e.target.id==='mk'||e.target.closest('#mkClose')||e.target.closest('#mkDone')){$('#mk').hidden=true;return;}
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.mk){const t=b.dataset.mk;SC.off.has(t)?SC.off.delete(t):SC.off.add(t);mkSave();}
+  else if(b.dataset.mktf){const tf=b.dataset.mktf;SC.tfOff.has(tf)?SC.tfOff.delete(tf):SC.tfOff.add(tf);mkSave();}
+  else if(b.dataset.mkg){for(const [t,c] of scMarkets())if(c===b.dataset.mkg){b.dataset.v==='1'?SC.off.delete(t):SC.off.add(t);}mkSave();}
+  else if(b.dataset.mkall){for(const [t] of scMarkets()){b.dataset.mkall==='1'?SC.off.delete(t):SC.off.add(t);}SC.tfOff.clear();mkSave();}
+});
+$('#mkQ').addEventListener('input',mkRender);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#mk').hidden){$('#mk').hidden=true;e.stopPropagation();}},true);
+
+/* ================= Portfolio-Backtest: alle gewählten Märkte gleichzeitig, Regeln wie im Training ================= */
+const BTA={cache:new Map()};
+const BTA_PRE=[['Ungesehen: seit 01.07.2026','2026-07-01','0'],['Letzter Monat','-1','1'],['Letzte 3 Monate','-3','3'],['1. Hj. 2026 (Training)','2026-01-01','6'],['2. Hj. 2025 (Training)','2025-07-01','6'],['1. Hj. 2025 (Training)','2025-01-01','6']];
+let krChain=Promise.resolve();
+const krSlow=f=>{const p=krChain.then(f);krChain=p.catch(()=>{}).then(()=>new Promise(r=>setTimeout(r,1300)));return p;};   // Kraken: max. ~1 Abruf/Sekunde
+function btMkLabel(){const b=$('#btMk');if(b)b.textContent=`Märkte wählen (${mkOnCount()}/${scMarkets().length})`;}
+async function btLoad(s,tf,start,end,run){
+  const ms=TF[tf];let c=[];
+  if(isKr(s))c=await krSlow(()=>krKlines(s,tf));
+  else{let st=start;
+    while(st<end){const d=await bnK(s,tf,`&limit=1000&startTime=${Math.floor(st)}`);if(run!==BT.run)return null;if(!d.length)break;
+      c=c.concat(d.map(parseK));st=d[d.length-1][0]+ms;if(d.length<1000)break;}}
+  return fillGaps(c.filter(k=>k.t>=start&&k.t+ms<=end),ms);
+}
+async function btJob(s0,tf,from,to,run,m){
+  const key=[s0,tf,from,to].join('|');if(BTA.cache.has(key))return BTA.cache.get(key);
+  const ms=TF[tf],T=KWP.tmax(PRO_TF[tf]),start=from-(KWP.WARM+20)*ms,end=Math.min(Date.now(),to+T*ms);
+  const usable=cc=>cc.reduce((a,k,i)=>a+(i>=KWP.WARM&&k.t+ms>=from&&k.t+ms<=to?1:0),0);
+  let s=s0,c=await btLoad(s,tf,start,end,run);if(!c)return null;
+  const alt=scAlt(s0);
+  if(alt&&usable(c)<.6*(Math.min(to,Date.now())-from)/ms){try{const c2=await btLoad(alt,tf,start,end,run);if(c2&&usable(c2)>usable(c)){c=c2;s=alt;}}catch{}}
+  if(run!==BT.run)return null;
+  const res={s,tf,mk:tickOf(s),cls:mcls(s),rows:0,cand:[],bh:null};
+  if(c.length>KWP.WARM+5){
+    const {X,atr,o,h,l,c:cl}=proFeats(c,tf,s),minThr=Math.min(...Object.keys(FREQ).map(lv=>thrOf(m,s,tf,lv)));let i0=-1,i1=-1;
+    for(let i=KWP.WARM;i<c.length;i++){const ct=c[i].t+ms;if(ct<from||ct>to)continue;
+      if(i0<0)i0=i;i1=i;res.rows++;
+      const [a,b]=pR(m,X,i),q=Math.max(a,b);if(q<minThr)continue;
+      let z=0;for(let k=Math.max(0,i-19);k<=i;k++)if(!(c[k].v>0))z++;if(z>=10)continue;     // kaum Handel (wie live)
+      const side=a>=b?1:-1,tr=KWP.simTrade(o,h,l,cl,i,side,atr[i],T);if(!tr)continue;
+      res.cand.push({t:ct,end:c[tr.j].t+ms,q,side,R:tr.R,why:tr.why,s,tf,open:tr.why==='time'&&tr.j<i+T});}
+    if(i0>=0&&i1>i0)res.bh=cl[i1]/cl[i0]-1;}
+  BTA.cache.set(key,res);if(BTA.cache.size>600)BTA.cache.delete(BTA.cache.keys().next().value);
+  return res;
+}
+function btPortfolio(res,m,from){
+  const risk=AI_PROF[AI.prof].risk,C=[];
+  for(const r of res)for(const x of r.cand)if(x.q>=thrOf(m,x.s,x.tf))C.push(Object.assign({mk:r.mk,cls:r.cls},x));
+  C.sort((a,b)=>a.t-b.t||b.q-a.q);
+  let eq=1,peak=1,dd=0,skip=0,open=[];const busy=new Map(),trades=[],curve=[[from,1]];
+  const settle=t=>{open.sort((a,b)=>a.end-b.end);while(open.length&&open[0].end<=t){const p=open.shift();eq+=p.pnl;peak=Math.max(peak,eq);dd=Math.max(dd,1-eq/peak);curve.push([p.end,eq]);}};
+  for(const x of C){settle(x.t);
+    if((busy.get(x.mk)||0)>x.t||open.length>=SC_MAXPOS||(x.cls==='crypto'&&open.filter(p=>p.cls==='crypto').length>=SC_MAXCRYPTO)){skip++;continue;}
+    const rk=risk*(eq<peak*.9?.5:1),tr=Object.assign({rk,eq0:eq},x);tr.pnl=eq*rk*x.R;
+    busy.set(x.mk,x.end);open.push({end:x.end,pnl:tr.pnl,cls:x.cls});trades.push(tr);}
+  settle(Infinity);
+  return {eq,dd,trades,skip,curve};
+}
+async function runBTAll(){
+  const run=++BT.run,info=$('#btInfo');BT.res=null;BT.all=null;drawBT();$('#btStats').innerHTML='';$('#btMore').innerHTML='';
+  try{
+    const m=await getPro(),fromStr=$('#btFrom').value||'2026-07-01',len=+$('#btLen').value,from=Date.parse(fromStr+'T00:00:00Z');
+    let to=len?new Date(from):new Date();if(len){to.setUTCMonth(to.getUTCMonth()+len);}to=Math.min(+to,Date.now());
+    if(!(to-from>864e5))throw new Error('Der Zeitraum liegt in der Zukunft oder ist zu kurz.');
+    const jobs=btJobs(m);if(!jobs.length)throw new Error('Keine Märkte gewählt. Über „Märkte wählen“ mindestens einen Markt einschalten.');
+    const res=[],fail=[];let k=0,done=0;
+    const tick=()=>{info.innerHTML=`Lade Kurse und lasse die KI rechnen … <b>${done} / ${jobs.length}</b> Markt-Zeitrahmen${jobs.some(([,tf])=>tf==='5m')?' (5m-Kerzen sind viele Daten, das kann 1–2 Minuten dauern)':''}`;};tick();
+    const worker=async()=>{while(k<jobs.length){const [s,tf]=jobs[k++];
+      try{const r=await btJob(s,tf,from,to,run,m);if(run!==BT.run)return;if(r)res.push(r);}catch(e){fail.push(s+' '+TF_LABEL[tf]);}
+      done++;tick();await new Promise(r=>setTimeout(r,0));}};
+    await Promise.all([worker(),worker(),worker(),worker()]);if(run!==BT.run)return;
+    const P=btPortfolio(res,m,from),T_=P.trades,n=T_.length,wins=T_.filter(t=>t.R>0).length,avgR=n?T_.reduce((a,t)=>a+t.R,0)/n:0;
+    const bhM=new Map();for(const r of res)if(r.bh!=null&&!bhM.has(r.mk))bhM.set(r.mk,r.bh);const bh=bhM.size?[...bhM.values()].reduce((a,b)=>a+b,0)/bhM.size:0;
+    const noData=res.filter(r=>!r.rows),withData=new Set(res.filter(r=>r.rows).map(r=>r.mk));
+    BT.all={curve:P.curve,from,to,trades:T_,ret:P.eq-1,bh};
+    const seenEnd=(m.trainEnd||0)*1000,inTrain=from<seenEnd;
+    info.innerHTML=`<b>Portfolio: ${withData.size} Märkte</b> (${res.length-noData.length} Markt-Zeitrahmen mit Daten) · ${dfFull.format(from)} – ${dfFull.format(to)} · Häufigkeit ${FREQ[AI.freq]}, Risiko ${AI_PROF[AI.prof].name} · max. ${SC_MAXPOS} Positionen, davon ${SC_MAXCRYPTO} Krypto<br>`+
+      (inTrain?`<b class="dn">Achtung:</b> <b>Dieser Zeitraum lag (teilweise) in den Trainingsdaten</b> der KI (bis ${dfDate.format(seenEnd)}). Das Ergebnis ist zu optimistisch. Ehrlich sind Zeiträume ab 01.07.2026 und die Halbjahres-Tabelle im KI-Bereich.<br>`:'<b class="up">Ehrlicher Test:</b> Diese Kerzen hat die KI beim Training nie gesehen.<br>')+
+      (noData.length?`<span class="mut">${noData.length} Markt-Zeitrahmen hatten in diesem Zeitraum noch nicht genug Kurse (viele Aktien und Rohstoffe gibt es bei den Datenquellen erst seit 2025/2026) und wurden übersprungen.</span>`:'')+
+      (fail.length?`<br><span class="dn">Nicht ladbar: ${esc(fail.slice(0,8).join(', '))}${fail.length>8?' …':''}</span>`:'');
+    const cnt=w=>T_.filter(t=>t.why===w).length,openN=T_.filter(t=>t.open).length;
+    const st=[['Portfolio-Ergebnis',sign(P.eq*100-100)+' %',P.eq-1],['Ø Kaufen & Halten (alle Märkte)',sign(bh*100)+' %',bh],
+      ['Trades · davon Gewinner',`${n} · ${n?pct(wins/n,0):'–'}`],['Ø Ergebnis je Trade',sign(avgR,2)+' R',avgR],
+      ['Ziel · Einstand · Stop · Zeit',`${cnt('tp')} · ${cnt('be')} · ${cnt('sl')} · ${cnt('time')-openN}`],['Max. Verlust vom Hoch',pct(-P.dd),-1],
+      ['Wegen Limit übersprungen',String(P.skip)],['Am Ende noch offen',`${openN} <small style="font-size:11px;color:var(--muted)">zum letzten Kurs bewertet</small>`]];
+    $('#btStats').innerHTML=st.map(([k,v,s])=>`<div><span>${k}</span><b class="${s==null?'':s>=0?'up':'dn'}">${v}</b></div>`).join('');
+    // Aufschlüsselung
+    const pc=v=>sign(v*100)+' %',agg=key=>{const g=new Map();for(const t of T_){const k=key(t),x=g.get(k)||{n:0,w:0,p:0,R:0};x.n++;x.w+=t.R>0;x.p+=t.pnl;x.R+=t.R;g.set(k,x);}return [...g.entries()];};
+    const row=(l,x)=>`<tr><td>${l}</td><td>${x.n}</td><td>${pct(x.w/x.n,0)}</td><td class="${x.R>=0?'up':'dn'}">${sign(x.R/x.n,2)} R</td><td class="${x.p>=0?'up':'dn'}">${pc(x.p)}</td></tr>`;
+    const byC=agg(t=>t.cls),byTf=agg(t=>t.tf),byM=agg(t=>t.mk).sort((a,b)=>b[1].p-a[1].p);
+    const head=l=>`<thead><tr><th>${l}</th><th>Trades</th><th>Gewinner</th><th>Ø R</th><th>Beitrag</th></tr></thead>`;
+    const GL={crypto:'Krypto',stock:'Aktien & ETFs',cmd:'Rohstoffe'};
+    let mh=n?`<div class="btgrid"><div><h5>Nach Marktart</h5><table class="bttab">${head('Art')}<tbody>${byC.map(([k,x])=>row(GL[k]||k,x)).join('')}</tbody></table>
+      <h5>Nach Zeitrahmen</h5><table class="bttab">${head('Kerzen')}<tbody>${byTf.sort((a,b)=>PRO_TF[a[0]]-PRO_TF[b[0]]).map(([k,x])=>row(TF_LABEL[k],x)).join('')}</tbody></table></div>
+      <div><h5>Beste und schlechteste Märkte</h5><table class="bttab">${head('Markt')}<tbody>${(byM.length<=12?byM:[...byM.slice(0,6),...byM.slice(-6)]).map(([k,x])=>row(esc(k),x)).join('')}</tbody></table></div></div>`:'<p class="note">In diesem Zeitraum hat die KI mit diesen Einstellungen keinen Trade gemacht.</p>';
+    const WHY={tp:'Ziel',be:'Einstand',sl:'Stop',time:'Zeit'};
+    if(n)mh+=`<h5>Alle Trades (${n})</h5><div class="bttl"><table class="bttab"><thead><tr><th>Einstieg</th><th>Markt</th><th>Kerzen</th><th>Richtung</th><th>Ausstieg</th><th>Grund</th><th>Ergebnis</th><th>Konto</th></tr></thead><tbody>${
+      T_.slice().reverse().map(t=>`<tr><td>${dfFull.format(t.t)}</td><td>${esc(pretty(t.s))}</td><td>${TF_LABEL[t.tf]}</td><td class="${t.side>0?'up':'dn'}">${t.side>0?'Long':'Short'}</td><td>${dfFull.format(t.end)}</td><td>${t.open?'offen':WHY[t.why]}</td><td class="${t.R>=0?'up':'dn'}">${sign(t.R,2)} R</td><td class="${t.pnl>=0?'up':'dn'}">${pc(t.pnl)}</td></tr>`).join('')}</tbody></table></div>`;
+    $('#btMore').innerHTML=mh;drawBT();
+  }catch(e){if(run===BT.run)info.textContent='Fehler: '+e.message;}
+}
+function drawBTAll(){
+  const cv=$('#btc'),A=BT.all;const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;cv.width=w*dpr;cv.height=h*dpr;
+  const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,w,h);if(!A)return;
+  const L=10,R=w-70,top=24,bot=h-24,X=t=>L+(t-A.from)/(A.to-A.from||1)*(R-L);
+  const pts=A.curve.concat([[A.to,A.curve[A.curve.length-1][1]]]);let a=Math.min(1,...pts.map(p=>p[1])),b=Math.max(1,...pts.map(p=>p[1]));const pad=(b-a)*.08||.01;a-=pad;b+=pad;
+  const Y=v=>top+(b-v)/(b-a)*(bot-top);
+  x.font='11px system-ui';x.strokeStyle='#1c2230';x.fillStyle=C.text;x.textAlign='left';
+  for(let k=0;k<=4;k++){const v=a+(b-a)*k/4,py=Y(v);x.beginPath();x.moveTo(L,py);x.lineTo(R,py);x.stroke();x.fillText(sign((v-1)*100)+' %',R+6,py+4);}
+  // Monatsgrenzen
+  const d=new Date(A.from);d.setUTCDate(1);d.setUTCHours(0,0,0,0);d.setUTCMonth(d.getUTCMonth()+1);
+  x.fillStyle='#6b7385';x.textAlign='center';const mons=[];while(+d<A.to){mons.push(+d);d.setUTCMonth(d.getUTCMonth()+1);}
+  const stepM=Math.ceil(mons.length/12)||1;mons.forEach((t,i)=>{x.strokeStyle='#161b26';x.beginPath();x.moveTo(X(t),top);x.lineTo(X(t),bot);x.stroke();if(i%stepM===0)x.fillText(new Intl.DateTimeFormat('de-DE',{month:'short',year:'2-digit'}).format(t),X(t),h-6);});
+  x.strokeStyle='#3a4256';x.setLineDash([3,3]);x.beginPath();x.moveTo(L,Y(1));x.lineTo(R,Y(1));x.stroke();x.setLineDash([]);
+  // Kapitalkurve (Stufen bei jedem geschlossenen Trade)
+  x.beginPath();pts.forEach((p,i)=>{const px=X(p[0]),py=Y(p[1]);if(!i)x.moveTo(px,py);else{x.lineTo(px,Y(pts[i-1][1]));x.lineTo(px,py);}});x.strokeStyle='#8fb4ff';x.lineWidth=2;x.stroke();x.lineWidth=1;
+  for(const t of A.trades){const px=X(t.t);x.fillStyle=t.R>=0?'rgba(46,189,133,.8)':'rgba(246,70,93,.8)';x.fillRect(px-1,bot-(t.R>=0?8:4),2,t.R>=0?8:4);}
+  x.textAlign='left';x.fillStyle='#8fb4ff';x.fillText('━ Portfolio '+sign(A.ret*100)+' %',L+4,14);x.fillStyle='#8a93a6';x.fillText('Ø Kaufen & Halten '+sign(A.bh*100)+' % · Striche unten = Trade-Einstiege (grün Gewinn, rot Verlust)',L+150,14);
 }
 function aiReset(){AI.run++;AI.model=null;AI.pred=null;AI.plan=null;AI.test=null;AI.marks=[];AI.live=[];AI.lastSig=null;AI.state='idle';}
 
@@ -1697,10 +1870,12 @@ function renderAI(){
 }
 $('#ai').addEventListener('change',e=>{
   if(e.target.id==='scOn'){scSet(e.target.checked);return;}
+  if(e.target.id==='scCur'){const t=tickOf(S.symbol);e.target.checked?SC.off.delete(t):SC.off.add(t);mkSave();toast(`KI-Handel auf ${t} ${e.target.checked?'an':'aus'}`);return;}
   if(e.target.id==='aiShow'){AI.show=e.target.checked;store.set('aiShow',AI.show);req();}
   if(e.target.id==='aiAuto'){AI.auto=e.target.checked;store.set('aiAuto',AI.auto);toast(AI.auto?`Automatisches Handeln an (Risiko ${AI_PROF[AI.prof].name}, Häufigkeit ${FREQ[AI.freq]})`:'Automatisches Handeln aus');if(AI.auto&&AI.pred)aiAutoTrade(AI.pred.sig);}
 });
 $('#ai').addEventListener('click',e=>{const id=e.target.id;
+  if(id==='scMk'){mkOpen();return;}if(id==='scBT'){BT.mode='all';store.set('btMode','all');openBT();return;}
   const sr=e.target.closest('[data-scs]');if(sr){const tf=sr.dataset.sctf;if(sr.dataset.scs!==S.symbol)setSymbol(sr.dataset.scs);const b=document.querySelector(`#tfs button[data-tf="${tf}"]`);if(b&&S.interval!==tf)b.click();return;}if(id==='aiBT')openBT();if(id==='aiExec')aiExecPlan(false);if(id==='aiTicket')aiToTicket();
   const tb=e.target.closest('[data-tf]');if(tb){const b=document.querySelector(`#tfs button[data-tf="${tb.dataset.tf}"]`);if(b)b.click();return;}
   const b=e.target.closest('.sg button');if(!b)return;const k=b.parentElement.dataset.k,v=b.dataset.v;
@@ -1721,8 +1896,17 @@ $('#modeSw').addEventListener('click',e=>{const b=e.target.closest('button');if(
 /* ================= Backtest mit historischen Charts ================= */
 const BT={run:0,res:null,c:null};
 const BT_PRESETS=[['Krypto-Hype 2021','2021-01-01'],['Crash Mai 2021','2021-05-05'],['Bärenmarkt 2022','2022-04-01'],['FTX-Pleite','2022-11-01'],['Erholung 2023','2023-01-01'],['Rally 2024','2024-02-01'],['Letzte Wochen','']];
+BT.mode=store.get('btMode','one');
 function openBT(){
-  $('#bt').hidden=false;const st=isKr(S.symbol);
+  $('#bt').hidden=false;const all=BT.mode==='all';
+  $$('#btMode button').forEach(b=>b.classList.toggle('active',b.dataset.m===BT.mode));
+  for(const id of ['#btSymW','#btTfL','#btNL'])$(id).hidden=all;for(const id of ['#btLenL','#btMk'])$(id).hidden=!all;
+  $('#btMore').innerHTML='';btMkLabel();
+  if(all){$('#btFrom').disabled=false;if(!$('#btFrom').value||$('#btFrom').value<'2024-01-01')$('#btFrom').value='2026-07-01';
+    $('#btPre').innerHTML=BTA_PRE.map(([l,d,n])=>`<button class="mini" data-d="${d}" data-len="${n}">${l}</button>`).join('');
+    if(!BT.all){$('#btStats').innerHTML='';$('#btInfo').innerHTML=`Testet die KI auf <b>allen gewählten Märkten gleichzeitig</b>, mit denselben Regeln wie „KI handelt auf allen Märkten“: max. ${SC_MAXPOS} Positionen, davon ${SC_MAXCRYPTO} Krypto, ein Trade pro Markt, ${pct(AI_PROF[AI.prof].risk,1)} Risiko je Trade. Ehrlich (von der KI ungesehen) sind Zeiträume ab 01.07.2026. Viele Aktien und Rohstoffe gibt es bei den Datenquellen erst seit 2025/2026.`;}
+    drawBT();return;}
+  BT.all=null;const st=isKr(S.symbol);
   $('#btSym').textContent=pretty(S.symbol)+(nameOf(S.symbol)?' · '+nameOf(S.symbol):'');
   $('#btTf').innerHTML=Object.keys(PRO_TF).map(tf=>`<option value="${tf}"${tf===(PRO_TF[S.interval]?S.interval:'1h')?' selected':''}>${TF_LABEL[tf]}</option>`).join('');
   $('#btFrom').disabled=st;$('#btN').disabled=st;
@@ -1767,7 +1951,7 @@ async function runBT(){
   }catch(e){if(run===BT.run)info.textContent='Fehler: '+e.message;}
 }
 function drawBT(){
-  const cv=$('#btc');if(!cv||$('#bt').hidden)return;const r=BT.res,c=BT.c;
+  const cv=$('#btc');if(!cv||$('#bt').hidden)return;if(BT.mode==='all')return drawBTAll();const r=BT.res,c=BT.c;
   const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;cv.width=w*dpr;cv.height=h*dpr;
   const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,w,h);
   if(!r||!c)return;
@@ -1794,11 +1978,14 @@ function drawBT(){
 }
 $('#btClose').onclick=()=>{$('#bt').hidden=true;};
 $('#bt').addEventListener('click',e=>{if(e.target.id==='bt')$('#bt').hidden=true;const b=e.target.closest('#btPre button');
+  if(b&&BT.mode==='all'){const d=b.dataset.d;if(d.startsWith('-')){const x=new Date();x.setUTCMonth(x.getUTCMonth()+ +d);$('#btFrom').value=x.toISOString().slice(0,10);}else $('#btFrom').value=d;$('#btLen').value=b.dataset.len;runBTAll();return;}
+  const mb=e.target.closest('#btMode button');if(mb&&mb.dataset.m!==BT.mode){BT.run++;BT.mode=mb.dataset.m;store.set('btMode',BT.mode);BT.res=null;BT.all=null;$('#btStats').innerHTML='';openBT();return;}
+  if(e.target.id==='btMk'){mkOpen();return;}
   if(b){if(b.dataset.d){$('#btFrom').value=b.dataset.d;}else{const d=new Date(Date.now()-TF[$('#btTf').value]*(+$('#btN').value+300));$('#btFrom').value=d.toISOString().slice(0,10);}runBT();}});
-$('#btRun').onclick=runBT;
+$('#btRun').onclick=()=>BT.mode==='all'?runBTAll():runBT();
 // Einstellungen geändert -> altes Ergebnis sofort als veraltet markieren und automatisch neu testen
-let btT;for(const id of ['#btFrom','#btTf','#btN'])$(id).addEventListener('change',()=>{BT.run++;BT.res=null;drawBT();$('#btStats').innerHTML='';
-  $('#btInfo').textContent='Einstellungen geändert – teste neu …';clearTimeout(btT);btT=setTimeout(runBT,450);});
+let btT;for(const id of ['#btFrom','#btTf','#btN','#btLen'])$(id).addEventListener('change',()=>{BT.run++;BT.res=null;BT.all=null;drawBT();$('#btStats').innerHTML='';$('#btMore').innerHTML='';
+  $('#btInfo').textContent='Einstellungen geändert – teste neu …';clearTimeout(btT);btT=setTimeout(()=>BT.mode==='all'?runBTAll():runBT(),450);});
 window.addEventListener('resize',()=>drawBT());
 
 /* ================= UI ================= */
