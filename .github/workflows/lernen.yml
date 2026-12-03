@@ -1,0 +1,88 @@
+# Dauerhafter Verbesserungsprozess der Profi-KI:
+#  - Sonntag: neue Kurse laden, komplett neu trainieren (Walk-Forward + Endmodell), Website-Modell nur bei bestandener Prüfung ersetzen.
+#  - Mittwoch: nur Kurse ergänzen (hält den Daten-Zwischenspeicher frisch; Yahoo liefert Stundenkerzen nur 730 Tage zurück,
+#    durch das Ergänzen wächst die Historie trotzdem weiter).
+# Jeder Lauf schreibt models/lernen.json: Ergebnis des Trainings und wie das bisherige Modell auf Kursen NACH seinem Datenende abgeschnitten hat.
+name: KI dazulernen
+on:
+  schedule:
+    - cron: '17 2 * * 0'
+    - cron: '17 2 * * 3'
+  workflow_dispatch:
+    inputs:
+      train:
+        description: 'Auch trainieren (sonst nur Kurse laden)'
+        type: boolean
+        default: true
+  push:
+    branches: [main]
+    paths: ['.github/lernen-jetzt']
+permissions:
+  contents: write
+  pages: write
+concurrency:
+  group: lernen
+  cancel-in-progress: false
+jobs:
+  lernen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ordner festlegen
+        run: |
+          echo "DATA=$RUNNER_TEMP/kursdaten" >> "$GITHUB_ENV"
+          echo "OUT=$RUNNER_TEMP/out" >> "$GITHUB_ENV"
+          echo "CACHE=$RUNNER_TEMP/cache_pro" >> "$GITHUB_ENV"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: pip install numpy lightgbm
+      - name: Kursdaten aus dem Zwischenspeicher holen
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/kursdaten
+          key: kursdaten-${{ github.run_id }}
+          restore-keys: kursdaten-
+      - name: Neue Kurse laden
+        run: THREADS=8 python train/download.py "$DATA"
+      - name: Kursdaten speichern
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/kursdaten
+          key: kursdaten-${{ github.run_id }}
+      - name: Trainieren?
+        id: plan
+        run: |
+          n=$(ls "$DATA" | grep -c '^stock_' || true); c=$(ls "$DATA" | grep -c '^crypto_' || true)
+          echo "Dateien: $c Krypto, $n Aktien/ETFs"
+          t=false
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "$(date -u +%u)" = "7" ]; then t=true; fi
+          if [ "${{ github.event_name }}" = "push" ]; then t=true; fi
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.train }}" = "true" ]; then t=true; fi
+          if [ "$c" -lt 44 ] || [ "$n" -lt 110 ]; then echo "::warning::Zu wenige Kursdateien – kein Training"; t=false; fi
+          echo "train=$t" >> "$GITHUB_OUTPUT"
+      - name: Trainieren (Walk-Forward + Endmodell)
+        if: steps.plan.outputs.train == 'true'
+        run: CHAMP=models/pro_model.json HIST=models/lernen.json python -u train/train_pro.py "$DATA" "$OUT" pro.js
+      - name: Website und Training rechnen gleich?
+        if: steps.plan.outputs.train == 'true'
+        run: node train/check_pro.js "$OUT" pro.js
+      - name: Modell übernehmen
+        if: steps.plan.outputs.train == 'true'
+        run: |
+          cp "$OUT/lernen.json" models/lernen.json
+          if python -c "import json,sys;sys.exit(0 if json.load(open('$OUT/gate.json'))['ok'] else 1)"; then
+            cp "$OUT/pro_model.json" models/pro_model.json; msg="KI dazugelernt: neues Modell"
+          else
+            msg="KI-Training: Modell nicht übernommen ($(python -c "import json;print(json.load(open('$OUT/gate.json'))['why'])"))"
+          fi
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add models/pro_model.json models/lernen.json
+          git commit -m "$msg" || exit 0
+          for i in 1 2 3; do git pull --rebase -q && git push && break; sleep 10; done
+          curl -s -X POST -H "Authorization: Bearer ${{ github.token }}" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository }}/pages/builds" || true

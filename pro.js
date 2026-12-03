@@ -68,20 +68,38 @@ function compute(o,h,l,c,v,tb,t,tf,cls){
 }
 /* Trade-Plan ab Kerze i (Einstieg zum Schlusskurs): Stop, Teilgewinn-Marke, Ziel */
 function plan(side,entry,atr){const d=M.slAtr*atr;return {side,entry,d,sl:entry-side*d,be:entry+side*M.be*d,tp:entry+side*M.tp*d};}
-/* Trade simulieren (vorsichtig: berührt eine Kerze Stop und Ziel, zählt der Stop). Ergebnis in R nach Kosten. */
-function simTrade(o,h,l,c,i,side,atr,T){
-  const n=c.length,P=plan(side,c[i],atr),d=P.d;if(!(d>0))return null;
-  let stop=P.sl,rest=1,R=0,part=false,j=i+1,why='time';
+/* Exit-Taktiken (Stop immer 1,5 ATR = 1 R, Gebühren abgezogen):
+   pbe   = bei +1 R Hälfte schließen, Stop auf Einstand, Rest-Ziel 2,5 R
+   trail = bei +1 R Hälfte schließen, Stop auf Einstand, Rest läuft mit Trailing-Stop 1 R hinter dem besten Kurs (kein festes Ziel)
+   run   = nichts teilen: bei +1 R Stop auf Einstand, danach Trailing-Stop 1,5 R hinter dem besten Kurs (Gewinner laufen lassen)
+   tx = Zeitlimit-Faktor (Trailing-Trades dürfen länger laufen). */
+const MODES={pbe:{part:.5,tp:2.5,trail:0,tx:1},trail:{part:.5,tp:0,trail:1,tx:1.5},run:{part:0,tp:0,trail:1.5,tx:1.5}};
+const MODE_NAMES=Object.keys(MODES);
+const tmaxM=(tf,mode)=>Math.round(tmax(tf)*MODES[mode||'pbe'].tx);
+/* Trade simulieren (vorsichtig: berührt eine Kerze Stop und Ziel, zählt der Stop; ein nachgezogener Stop gilt erst ab der nächsten Kerze).
+   Ergebnis in R nach Kosten. T = Grund-Zeitlimit in Kerzen (wird mit tx der Taktik multipliziert). */
+function simTrade(o,h,l,c,i,side,atr,T,mode){
+  const md=MODES[mode||'pbe'],n=c.length,P=plan(side,c[i],atr),d=P.d;if(!(d>0))return null;
+  T=Math.round(T*md.tx);
+  const tpPx=md.tp?P.entry+side*md.tp*d:0;
+  let stop=P.sl,rest=1,R=0,part=false,j=i+1,why='time',ext=0;
   for(;j<n&&j<=i+T;j++){
     const lo=l[j],hi=h[j],op=o[j];
     const hitStop=side>0?lo<=stop:hi>=stop;
-    if(hitStop){const px=side>0?Math.min(op,stop):Math.max(op,stop);R+=rest*side*(px-P.entry)/d;rest=0;why=part?'be':'sl';break;}
-    if(!part&&(side>0?hi>=P.be:lo<=P.be)){const px=side>0?Math.max(op,P.be):Math.min(op,P.be);R+=M.part*side*(px-P.entry)/d;rest-=M.part;part=true;stop=P.entry;continue;}
-    if(part&&(side>0?hi>=P.tp:lo<=P.tp)){const px=side>0?Math.max(op,P.tp):Math.min(op,P.tp);R+=rest*side*(px-P.entry)/d;rest=0;why='tp';break;}
+    if(hitStop){const px=side>0?Math.min(op,stop):Math.max(op,stop);R+=rest*side*(px-P.entry)/d;rest=0;why=!part?'sl':side*(stop-P.entry)>d*1e-9?'trail':'be';break;}
+    if(!part&&(side>0?hi>=P.be:lo<=P.be)){
+      if(md.part>0){const px=side>0?Math.max(op,P.be):Math.min(op,P.be);R+=md.part*side*(px-P.entry)/d;rest-=md.part;}
+      part=true;stop=P.entry;ext=side>0?hi:lo;
+      if(md.trail){const ts=ext-side*md.trail*d;if(side*(ts-stop)>0)stop=ts;}
+      continue;}
+    if(part){
+      if(tpPx&&(side>0?hi>=tpPx:lo<=tpPx)){const px=side>0?Math.max(op,tpPx):Math.min(op,tpPx);R+=rest*side*(px-P.entry)/d;rest=0;why='tp';break;}
+      if(md.trail){ext=side>0?Math.max(ext,hi):Math.min(ext,lo);const ts=ext-side*md.trail*d;if(side*(ts-stop)>0)stop=ts;}
+    }
   }
   if(rest>0){const k=Math.min(j,n-1,i+T);if(k<=i)return null;R+=rest*side*(c[k]-P.entry)/d;j=k;}
   R-=2*M.cost*P.entry/d;
-  return {R,j:Math.min(j,n-1),why,part};
+  return {R,j:Math.min(j,n-1),why,part,stop};
 }
 /* LightGBM-Regression auswerten (erwartetes R) – NaN kommt nie vor (Merkmale sind bereinigt) */
 function predict(model,X,row){const b=row*model.F;let z=model.init||0;
@@ -89,6 +107,6 @@ function predict(model,X,row){const b=row*model.F;let z=model.init||0;
 function explain(model,X,row){const b=row*model.F,out=new Float64Array(model.F);
   for(const t of model.trees){let nd=0;while(nd>=0){const f=t.f[nd],nx=X[b+f]<=t.th[nd]?t.l[nd]:t.r[nd];out[f]+=(nx<0?t.v[~nx]:t.nv[nx])-t.nv[nd];nd=nx;}}return out;}
 function prepare(m){for(const t of m.trees)t.th=Float32Array.from(t.th);return m;}
-const api={NAMES,F,WARM,M,TMAX,tmax,CLS,compute,atrArr,plan,simTrade,predict,explain,prepare};
+const api={NAMES,F,WARM,M,TMAX,tmax,MODES,MODE_NAMES,tmaxM,CLS,compute,atrArr,plan,simTrade,predict,explain,prepare};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.KWP=api;
 })(this);

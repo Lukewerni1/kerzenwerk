@@ -408,8 +408,8 @@ body.kimode #app{grid-template-columns:minmax(0,1fr) 340px}
   <div class="ssfoot"><span>↑ ↓ auswählen</span><span>Enter öffnen</span><span>☆ zur Watchlist</span><span>Esc schließen</span></div>
 </div></div>
 <script src="markets.js"></script>
-<script src="features.js"></script>
-<script src="pro.js"></script>
+<script src="features.js?v=4"></script>
+<script src="pro.js?v=4"></script>
 
 <script>
 'use strict';
@@ -606,6 +606,9 @@ function placeOrder(side){
   }
   saveAcct();pfDirty=true;renderPortfolio(true);req();
 }
+/* KI-Position: Taktik (Teilgewinn-Anteil, Trailing-Abstand) und Zeitlimit merken */
+function aiPosSetup(np,pl,tf,t0){const d=decimals(pl.price),r=v=>+v.toFixed(d);
+  np.be=r(pl.be);np.part=pl.part;np.mode=pl.mode;if(pl.trd>0)np.trd=pl.trd;np.exp=t0+KWP.tmaxM(PRO_TF[tf],pl.mode)*TF[tf];np.aiTf=tf;}
 function openPos(sym,side,price,margin,lev,tp,sl,reserved,ai){
   const notional=margin*lev, qty=notional/price, fee=notional*FEE;
   if(!reserved) T.bal-=margin;
@@ -614,14 +617,14 @@ function openPos(sym,side,price,margin,lev,tp,sl,reserved,ai){
   toast(`${ai?'KI: ':''}${side>0?'Long':'Short'} eröffnet: ${fmtQty(qty)} ${base(sym)} @ ${fmtP(price)} (${lev}x)`);beep(side>0?880:520,.25);
   T.eq.push([Date.now(),equity()]);
 }
-const REASON={man:'Manuell',tp:'Take-Profit',sl:'Stop-Loss',liq:'Liquidation',ai:'KI-Signal',time:'KI-Zeitablauf',part:'Teilgewinn',be:'Stop auf Einstand'};
+const REASON={man:'Manuell',tp:'Take-Profit',sl:'Stop-Loss',liq:'Liquidation',ai:'KI-Signal',time:'KI-Zeitablauf',part:'Teilgewinn',be:'Stop auf Einstand',trail:'Trailing-Stop'};
 function closePart(p,price,frac){
   const q=p.qty*frac,pnl=p.side*(price-p.entry)*q,fee=q*price*FEE,mg=p.margin*frac,fe=p.fee*frac;
   T.bal+=Math.max(0,mg+pnl-fee);p.qty-=q;p.margin-=mg;p.fee-=fe;
   T.hist.unshift({ai:p.ai,sym:p.sym,side:p.side,qty:q,entry:p.entry,exit:price,lev:p.lev,margin:mg,t:p.t,tc:Date.now(),pnl:mg+pnl-fee-mg-fe,reason:'part'});
   if(T.hist.length>300)T.hist.length=300;
   p.sl=p.entry;p.be=null;p.pd=true;
-  toast(`Teilgewinn: ${frac*100}% von ${pretty(p.sym)} geschlossen, Stop auf Einstand`);beep(1046,.25);
+  toast(`Teilgewinn: ${frac*100}% von ${pretty(p.sym)} geschlossen, Stop auf Einstand${p.trd?', Rest mit Trailing-Stop':''}`);beep(1046,.25);
 }
 function closePos(id,price,reason){
   const i=T.pos.findIndex(p=>p.id===id);if(i<0)return;const p=T.pos[i];
@@ -645,13 +648,19 @@ function tickTrade(sym,p){
   }
   for(const q of T.pos.slice()) if(q.sym===sym){
     if(q.side*(p-q.liq)<=0){closePos(q.id,q.liq,'liq');ch=true;}
-    else if(q.sl&&q.side*(p-q.sl)<=0){closePos(q.id,p,q.pd?'be':'sl');ch=true;}
-    else if(q.be&&!q.pd&&q.side*(p-q.be)>=0){closePart(q,p,.5);ch=true;}
+    else if(q.sl&&q.side*(p-q.sl)<=0){closePos(q.id,p,!q.pd?'sl':q.side*(q.sl-q.entry)>0?'trail':'be');ch=true;}
+    else if(q.be&&!q.pd&&q.side*(p-q.be)>=0){
+      if(q.part===0){q.sl=q.entry;q.be=null;q.pd=true;toast(`${pretty(q.sym)}: +1 R erreicht, Stop auf Einstand, ab jetzt Trailing-Stop`);beep(1046,.2);}
+      else closePart(q,p,q.part||.5);
+      if(q.trd){q.ext=p;trailStop(q,p);}ch=true;}
     else if(q.tp&&q.side*(p-q.tp)>=0){closePos(q.id,p,'tp');ch=true;}
+    else if(q.trd&&q.pd){q.ext=q.side>0?Math.max(q.ext||p,p):Math.min(q.ext||p,p);if(trailStop(q,p))ch=true;}
   }
   if(ch){saveAcct();renderPortfolio(true);}
   pfDirty=true;
 }
+/* Trailing-Stop: Stop folgt dem besten Kurs im festen Abstand, nur in Gewinnrichtung */
+function trailStop(q,p){const ns=+(q.ext-q.side*q.trd).toFixed(decimals(p));if(q.side*(ns-q.sl)>0){q.sl=ns;return true;}return false;}
 const tradedSyms=()=>new Set([...T.pos.map(p=>p.sym),...T.ord.map(o=>o.sym)]);
 
 /* ---- Portfolio-Ansicht ---- */
@@ -1353,7 +1362,7 @@ function updateHeader(){
 
 /* ================= KI-Signal: vortrainiertes Modell (Millionen Kerzen) + News ================= */
 if(store.get('aiV',0)<3){store.set('aiFreq','selten');store.set('aiV',3);}  // Profi-KI: „Selten“ war im Schlusstest 2026 am besten
-const AI={freq:store.get('aiFreq','selten'),prof:store.get('aiProf','normal'),plan:null,auto:store.get('aiAuto',false),show:store.get('aiShow',true),state:'idle',run:0,
+const AI={exit:store.get('aiExit','best'),freq:store.get('aiFreq','selten'),prof:store.get('aiProf','normal'),plan:null,auto:store.get('aiAuto',false),show:store.get('aiShow',true),state:'idle',run:0,
   model:null,test:null,marks:[],live:[],pred:null,lastSig:null,news:[],newsKind:'',newsScore:0,newsRel:0,fng:null,fngTilt:0,hist:[],histKey:'',newSince:0,err:''};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const clamp01=x=>Math.max(0,Math.min(1,x));
@@ -1363,50 +1372,66 @@ const NOEXPL=new Set(['Zeitrahmen','Aktie oder Krypto','Volatilität absolut','M
 const PRO_TF={'5m':300,'15m':900,'1h':3600,'4h':14400,'1d':86400};
 let PM=null,PMp=null;
 async function getPro(){
-  if(PM)return PM;if(!PMp)PMp=fetch('models/pro_model.json').then(async r=>{if(!r.ok)throw new Error('KI-Modell konnte nicht geladen werden');
-    const m=await r.json();KWP.prepare(m.long);KWP.prepare(m.short);PM=m;return m;}).catch(e=>{PMp=null;throw e;});
+  if(PM)return PM;if(!PMp)PMp=fetch('models/pro_model.json',{cache:'no-cache'}).then(async r=>{if(!r.ok)throw new Error('KI-Modell konnte nicht geladen werden');
+    const m=normPro(await r.json());PM=m;return m;}).catch(e=>{PMp=null;throw e;});
   return PMp;
 }
+/* Modell vereinheitlichen: v4 hat je Exit-Taktik ein Long- und ein Short-Modell, v3 nur „pbe“ */
+function normPro(m){
+  if(!m.models){m.modes=['pbe'];m.models={pbe:{long:m.long,short:m.short}};m.best={selten:'pbe',mittel:'pbe',oft:'pbe'};m.th={pbe:m.th};m.enabled={pbe:m.enabled};
+    m.wf={pbe:(m.wf||[]).map(r=>Object.assign(r,{recent:r.hold}))};m.dev={pbe:m.dev};m.recent={pbe:m.hold};m.dataEnd=m.dataEnd||m.trainEnd+153*86400;}
+  for(const k of m.modes){KWP.prepare(m.models[k].long);KWP.prepare(m.models[k].short);}
+  return m;}
+/* Exit-Taktik: „best“ = die Taktik, die in den älteren Test-Halbjahren für diese Häufigkeit am besten war; „auto“ = KI wählt je Trade */
+const EXIT={best:'KI-Empfehlung',auto:'KI wählt je Trade',pbe:'Teilgewinn + Ziel',trail:'Teilgewinn + Trailing',run:'Trailing-Stop'};
+const EXIT_LONG={pbe:'bei +1 R die Hälfte schließen, Stop auf Einstand, Rest-Ziel +2,5 R',trail:'bei +1 R die Hälfte schließen, Stop auf Einstand, der Rest läuft mit einem Trailing-Stop 1 R hinter dem besten Kurs',
+  run:'nichts vorher verkaufen: bei +1 R Stop auf Einstand, danach Trailing-Stop 1,5 R hinter dem besten Kurs (Gewinner laufen lassen)',auto:'die KI schätzt für jeden Trade alle drei Taktiken und nimmt die mit dem höchsten erwarteten Gewinn'};
+function proVar(m,lv){lv=lv||AI.freq;const b=(m.best&&m.best[lv])||m.modes[0];if(AI.exit==='best')return b;return m.th[AI.exit]?AI.exit:b;}
+const enOf=(m,lv)=>(m.enabled[proVar(m,lv)]||{})[lv||AI.freq]||{};
+/* Vorhersage: erwartetes R je Taktik und Seite, gewählt wird das Beste der erlaubten Taktiken */
+function pSig(m,X,i,v){v=v||proVar(m);let b=null;
+  for(const k of v==='auto'?m.modes:[v]){const rl=KWP.predict(m.models[k].long,X,i),rs=KWP.predict(m.models[k].short,X,i),q=Math.max(rl,rs);
+    if(!b||q>b.q)b={q,side:rl>=rs?1:-1,mode:k,rl,rs};}
+  return b;}
 const mcls=s=>{const k=kindOf(s);return k==='crypto'||k==='perp'?'crypto':k;};   // Krypto, Aktie, Rohstoff/Index, Forex
 const grp=(s,tf)=>mcls(s)+'|'+tf;
-function thrOf(m,s,tf,lv){const t=m.th[lv||AI.freq]||{};return t[grp(s,tf)]??t['*']??9;}
+function thrOf(m,s,tf,lv,v){const t=(m.th[v||proVar(m,lv)]||{})[lv||AI.freq]||{};return t[grp(s,tf)]??t['*']??9;}
 function proFeats(c,tf,s){const n=c.length,o=new Float64Array(n),h=new Float64Array(n),l=new Float64Array(n),cl=new Float64Array(n),v=new Float64Array(n),tb=new Float64Array(n),t=new Float64Array(n);
   const cr=mcls(s)==='crypto';for(let i=0;i<n;i++){const k=c[i];o[i]=k.o;h[i]=k.h;l[i]=k.l;cl[i]=k.c;v[i]=k.v;tb[i]=cr&&k.tb>=0?k.tb:NaN;t[i]=k.t/1000;}
   return {X:KWP.compute(o,h,l,cl,v,tb,t,PRO_TF[tf],mcls(s)),atr:KWP.atrArr(h,l),o,h,l,c:cl};}
-const pR=(m,X,i)=>[KWP.predict(m.long,X,i),KWP.predict(m.short,X,i)];
 /* ---- Trade-Planer: Stop 1,5 ATR, bei +1 R Hälfte schließen und Stop auf Einstand, Ziel 2,5 R ---- */
 const AI_PROF={vorsichtig:{name:'Vorsichtig',risk:.005,maxLev:5,mPct:.25},normal:{name:'Normal',risk:.01,maxLev:10,mPct:.35},mutig:{name:'Mutig',risk:.02,maxLev:20,mPct:.5}};
 const LEVS=[1,2,3,5,10,20,50,100];
 /* Profi-Regel: liegt das Konto über 10 % unter seinem Hoch, nur halbes Risiko */
 function ddScale(){const pk=Math.max(T.start,...T.eq.map(x=>x[1]));return equity()<pk*0.9?0.5:1;}
-function makePlan(side,price,atr,bal,prof,scale=1,mcap){
-  const pr=AI_PROF[prof]||AI_PROF.normal,P=KWP.plan(side,price,atr),dSl=P.d/price,mp=Math.min(pr.mPct,mcap||1);
+function makePlan(side,price,atr,bal,prof,scale=1,mcap,mode='pbe'){
+  const pr=AI_PROF[prof]||AI_PROF.normal,P=KWP.plan(side,price,atr),dSl=P.d/price,mp=Math.min(pr.mPct,mcap||1),MD=KWP.MODES[mode]||KWP.MODES.pbe;
   let notional=pr.risk*scale*bal/(dSl+2*FEE);
   const levMax=Math.max(1,Math.min(pr.maxLev,Math.floor(0.95/(1.6*dSl))||1)),ok=LEVS.filter(l=>l<=levMax),need=notional/(mp*bal);
   const lev=ok.find(l=>l>=need)||ok[ok.length-1]||1;
   let margin=notional/lev;if(margin>mp*bal){margin=mp*bal;notional=margin*lev;}
-  const risk=notional*(dSl+2*FEE),gain=notional*dSl*(KWP.M.part*KWP.M.be+(1-KWP.M.part)*KWP.M.tp)-notional*2*FEE;
-  return {side,price,atr,prof,sl:P.sl,be:P.be,tp:P.tp,d:P.d,lev,margin,notional,qty:notional/price,risk,gain,crv:gain/risk,dSl,dTp:KWP.M.tp*dSl,dBe:KWP.M.be*dSl,
+  const risk=notional*(dSl+2*FEE),gain=MD.tp?notional*dSl*(MD.part*KWP.M.be+(1-MD.part)*MD.tp)-notional*2*FEE:null;
+  return {side,price,atr,prof,mode,part:MD.part,trd:MD.trail*P.d,sl:P.sl,be:P.be,tp:MD.tp?P.entry+side*MD.tp*P.d:null,d:P.d,lev,margin,notional,qty:notional/price,risk,gain,crv:gain==null?null:gain/risk,dSl,dTp:MD.tp*dSl,dBe:KWP.M.be*dSl,
     liq:price*(1-side*0.95/lev),riskPct:risk/bal};
 }
 /* Kern von Backtest und Chart-Test: KI läuft Kerze für Kerze, je Markt höchstens ein Trade, Ergebnis exakt wie beim Training (KWP.simTrade) */
 function simulate(c,m,tf,s){
-  const {X,atr,o,h,l,c:cl}=proFeats(c,tf,s),n=c.length,s0=KWP.WARM,thr=thrOf(m,s,tf),T=KWP.tmax(PRO_TF[tf]);
+  const {X,atr,o,h,l,c:cl}=proFeats(c,tf,s),n=c.length,s0=KWP.WARM,thr=thrOf(m,s,tf),T=KWP.tmax(PRO_TF[tf]),v=proVar(m);
   const curve=new Float64Array(n).fill(1),posA=new Int8Array(n),marks=[],trades=[],bhc=new Float64Array(n);
   let E=1,peak=1,dd=0,i=s0,sumR=0;
   for(let k=0;k<n;k++)bhc[k]=k<s0?1:cl[k]/cl[s0];
   while(i<n-1){
-    const [a,b]=pR(m,X,i),q=Math.max(a,b),side=a>=b?1:-1;curve[i]=E;
-    if(q>=thr&&E>0.05){const tr=KWP.simTrade(o,h,l,cl,i,side,atr[i],T);
-      if(tr){const pl=makePlan(side,cl[i],atr[i],E,AI.prof,E<peak*0.9?0.5:1),pnl=tr.R*pl.notional*pl.dSl,j=tr.j;
-        for(let k=i+1;k<j;k++){const u=side*(cl[k]-cl[i])/cl[i]*pl.notional*(tr.part&&k>i+1?.5:1);curve[k]=E+u;posA[k]=side;peak=Math.max(peak,curve[k]);dd=Math.max(dd,1-curve[k]/peak);}
+    const g=pSig(m,X,i,v),q=g.q,side=g.side;curve[i]=E;
+    if(q>=thr&&E>0.05){const tr=KWP.simTrade(o,h,l,cl,i,side,atr[i],T,g.mode);
+      if(tr){const pl=makePlan(side,cl[i],atr[i],E,AI.prof,E<peak*0.9?0.5:1,0,g.mode),pnl=tr.R*pl.notional*pl.dSl,j=tr.j;
+        for(let k=i+1;k<j;k++){const u=side*(cl[k]-cl[i])/cl[i]*pl.notional*(tr.part&&k>i+1?1-pl.part:1);curve[k]=E+u;posA[k]=side;peak=Math.max(peak,curve[k]);dd=Math.max(dd,1-curve[k]/peak);}
         posA[i]=side;E+=pnl;curve[j]=E;peak=Math.max(peak,E);dd=Math.max(dd,1-E/peak);sumR+=tr.R;
-        trades.push({t0:c[i].t,t1:c[j].t,side,R:tr.R,why:tr.why,lev:pl.lev,pnl});marks.push({t:c[i].t,side});i=j;continue;}}
+        trades.push({t0:c[i].t,t1:c[j].t,side,R:tr.R,why:tr.why,mode:g.mode,lev:pl.lev,pnl});marks.push({t:c[i].t,side});i=j;continue;}}
     peak=Math.max(peak,E);i++;}
   for(let k=i;k<n;k++)curve[k]=E;
   const cnt=w=>trades.filter(t=>t.why===w).length;
   return {curve,pos:posA,bhc,marks,list:trades,s0,strat:E-1,bh:bhc[n-1]-1,trades:trades.length,wins:trades.filter(t=>t.R>0).length,dd,
-    nTp:cnt('tp'),nSl:cnt('sl'),nBe:cnt('be'),nTime:cnt('time'),avgR:trades.length?sumR/trades.length:0,
+    nTp:cnt('tp'),nSl:cnt('sl'),nBe:cnt('be'),nTrail:cnt('trail'),nTime:cnt('time'),modeCnt:KWP.MODE_NAMES.map(k=>[k,trades.filter(t=>t.mode===k).length]).filter(x=>x[1]),avgR:trades.length?sumR/trades.length:0,
     avgLev:trades.length?trades.reduce((a,t)=>a+t.lev,0)/trades.length:0,n:n-s0,from:c[s0].t,to:c[n-1].t,thr};
 }
 /* War der Zeitraum im Training des Endmodells? */
@@ -1415,20 +1440,20 @@ function seenInfo(m,s,tf,from,to){const r=m.seen&&m.seen[grp(s,tf)];if(!r)return
 function aiExecPlan(auto){
   const P=AI.plan,M=AI.model;if(!P||!M)return;const price=priceOf(S.symbol);if(!price)return;
   const opp=T.pos.filter(x=>x.ai&&x.sym===S.symbol&&x.side!==P.side);
-  const pl=makePlan(P.side,price,P.atr,T.bal+opp.reduce((a,x)=>a+x.margin,0),AI.prof,ddScale());
+  const pl=makePlan(P.side,price,P.atr,T.bal+opp.reduce((a,x)=>a+x.margin,0),AI.prof,ddScale(),0,P.mode);
   for(const x of opp)closePos(x.id,price,'ai');
   const margin=Math.floor(pl.margin*100)/100;
   if(margin<1||margin+margin*pl.lev*FEE>T.bal){if(!auto)toast('Nicht genug Spielgeld für diesen Trade');return;}
   const d=decimals(price),r=v=>+v.toFixed(d);
-  openPos(S.symbol,pl.side,price,margin,pl.lev,r(pl.tp),r(pl.sl),false,true);
-  const np=T.pos[T.pos.length-1];np.be=r(pl.be);np.exp=Date.now()+KWP.tmax(PRO_TF[S.interval])*TF[S.interval];np.aiTf=S.interval;
+  openPos(S.symbol,pl.side,price,margin,pl.lev,pl.tp?r(pl.tp):null,r(pl.sl),false,true);
+  aiPosSetup(T.pos[T.pos.length-1],pl,S.interval,Date.now());
   saveAcct();renderPortfolio(true);req();renderAI();
 }
 function aiToTicket(){
   const P=AI.plan;if(!P)return;const d=decimals(P.price);
   setUiMode('normal');setOType('market');$('#oMargin').value=Math.floor(P.margin*100)/100;$('#oLev').value=String(P.lev);
-  $('#oTp').value=+P.tp.toFixed(d);$('#oSl').value=+P.sl.toFixed(d);updateTicketInfo();
-  toast(`Trade-Vorschlag ins Order-Ticket übernommen – jetzt ${P.side>0?'„Kaufen / Long“':'„Verkaufen / Short“'} klicken (Teilgewinn bei ${fmt(P.be,d)} dann selbst managen)`);
+  $('#oTp').value=P.tp?+P.tp.toFixed(d):'';$('#oSl').value=+P.sl.toFixed(d);updateTicketInfo();
+  toast(`Trade-Vorschlag ins Order-Ticket übernommen – jetzt ${P.side>0?'„Kaufen / Long“':'„Verkaufen / Short“'} klicken (${P.part?'Teilgewinn':'Stop auf Einstand'} bei ${fmt(P.be,d)}${P.trd?' und Trailing-Stop':''} dann selbst managen)`);
   const b=$(P.side>0?'#buy':'#sell');b.classList.add('pulse');setTimeout(()=>b.classList.remove('pulse'),2500);
 }
 async function aiTrain(){
@@ -1455,16 +1480,16 @@ async function aiTrain(){
 function aiPredict(silent){
   const M=AI.model;if(!M||M.sym!==S.symbol||M.tf!==S.interval||!S.candles.length)return;
   const cc=AI.hist.filter(k=>k.t<S.candles[0].t).concat(S.candles.slice(0,-1)).slice(-1500);if(cc.length<=KWP.WARM)return;
-  const {X,atr}=proFeats(cc,S.interval,S.symbol),i=cc.length-1,F=KWP.F,[rl,rs]=pR(M.m,X,i),side=rl>=rs?1:-1,q=Math.max(rl,rs);
+  const {X,atr}=proFeats(cc,S.interval,S.symbol),i=cc.length-1,F=KWP.F,g=pSig(M.m,X,i),{rl,rs,side,q,mode}=g;
   const quiet=cc.slice(-20).filter(k=>!(k.v>0)).length>=10&&!isFx(S.symbol);
   const sig=!quiet&&q>=M.thr?side:0;
-  const ex=KWP.explain(side>0?M.m.long:M.m.short,X,i),contrib=[];
+  const ex=KWP.explain(M.m.models[mode][side>0?'long':'short'],X,i),contrib=[];
   for(let j=0;j<F;j++)if(!NOEXPL.has(j))contrib.push({j,v:ex[j],raw:X[i*F+j]});
   contrib.sort((a,b)=>Math.abs(b.v)-Math.abs(a.v));
   for(const o of contrib.slice(0,5)){const lg=LAGI.find(x=>x[0]===o.j);
     if(lg)o.val=` (${sign((cc[i].c/cc[i-lg[1]].c-1)*100)} %)`;else if(RSII.includes(o.j))o.val=` (${((o.raw+.5)*100).toFixed(0)})`;else o.val='';}
-  AI.pred={rl,rs,q,side,sig,quiet,contrib:contrib.slice(0,5),t:cc[i].t,atr:atr[i]};
-  const lp=priceOf(S.symbol)||cc[i].c;AI.plan=sig?makePlan(sig,lp,atr[i],T.bal,AI.prof,ddScale()):null;
+  AI.pred={rl,rs,q,side,mode,sig,quiet,contrib:contrib.slice(0,5),t:cc[i].t,atr:atr[i]};
+  const lp=priceOf(S.symbol)||cc[i].c;AI.plan=sig?makePlan(sig,lp,atr[i],T.bal,AI.prof,ddScale(),0,mode):null;
   if(sig&&sig!==AI.lastSig){AI.live.push({t:cc[i].t,side:sig});
     if(!silent){toast(`KI-Signal ${pretty(S.symbol)}: ${sig>0?'Long':'Short'} (erwartet ${sign(q,2)} R)`);beep(sig>0?990:440,.3);}}
   AI.lastSig=sig||AI.lastSig;
@@ -1494,7 +1519,7 @@ function scSym(t,cls,tf){
 /* Zu kurze Historie? Dann dieselbe Aktie über die andere Quelle (xStock <-> Future) */
 const scAlt=s=>isPerp(s)&&FUTI[s]&&isStock(FUTI[s].b)?FUTI[s].b:isStock(s)&&FUTI[s+'USDT.P']?s+'USDT.P':null;
 const SC={on:store.get('scOn',false),off:new Set(store.get('scOff',[])),tfOff:new Set(store.get('scTfOff',[])),done:{},fail:{},q:[],qs:new Set(),runKr:0,runBn:0,lastKr:0,sig:store.get('scSig',[]),best:{},short:{},alt:{},err:0,scanned:0,clock:null,rt:0};
-function btJobs(m){if(!m)return [];const en=m.enabled&&m.enabled[AI.freq]||{},out=[];
+function btJobs(m){if(!m)return [];const en=enOf(m),out=[];
   for(const [t,cls] of scMarkets()){if(SC.off.has(t))continue;
     for(const tf of Object.keys(PRO_TF))if(en[cls+'|'+tf]&&!SC.tfOff.has(tf)){const s0=scSym(t,cls,tf);if(s0)out.push([s0,tf]);}}
   return out;}
@@ -1514,27 +1539,27 @@ async function scJob(s,tf,due){
     const m=await getPro(),all=await scFetch(s,tf),now=Date.now(),c=all.filter(k=>k.t+ms<=now);
     SC.done[key]=due;delete SC.fail[key];SC.scanned++;
     if(c.length<=KWP.WARM+5){SC.short[key]=c.length;const a=scAlt(s);if(a&&!SC.alt[key])SC.alt[key]=a;return;}delete SC.short[key];
-    const i=c.length-1,closeT=c[i].t+ms,{X,atr}=proFeats(c,tf,s),[rl,rs]=pR(m,X,i),q=Math.max(rl,rs),side=rl>=rs?1:-1,thr=thrOf(m,s,tf);
+    const i=c.length-1,closeT=c[i].t+ms,{X,atr}=proFeats(c,tf,s),{q,side,mode}=pSig(m,X,i),thr=thrOf(m,s,tf);
     const quiet=c.slice(-20).filter(k=>!(k.v>0)).length>=10;
-    SC.best[key]={s,tf,q,side,thr,t:closeT,quiet};
+    SC.best[key]={s,tf,q,side,mode,thr,t:closeT,quiet};
     if(quiet||q<thr)return;
-    const e={s,tf,side,q,t:closeT,st:''};
+    const e={s,tf,side,q,mode,t:closeT,st:''};
     if(SC.sig.some(x=>x.s===s&&x.tf===tf&&x.t===closeT))return;
     const price=priceOf(s)||all[all.length-1].c;
     if(now-closeT>ms/4)e.st='Kerze schon zu alt';
     else if(!SC.on)e.st='Scanner aus';
-    else e.st=aiCanOpen(s)||scOpen(s,tf,side,price,atr[i],closeT,q);
+    else e.st=aiCanOpen(s)||scOpen(s,tf,side,price,atr[i],closeT,q,mode);
     SC.sig.unshift(e);if(SC.sig.length>40)SC.sig.length=40;store.set('scSig',SC.sig);
   }catch(err){SC.err++;const f=SC.fail[key]=(SC.fail[key]||0)+1;if(f>=3){SC.done[key]=due;delete SC.fail[key];}}
 }
-function scOpen(s,tf,side,price,atr,closeT,q){
-  const pl=makePlan(side,price,atr,equity(),AI.prof,ddScale(),SC_MCAP),margin=Math.floor(pl.margin*100)/100;
+function scOpen(s,tf,side,price,atr,closeT,q,mode){
+  const pl=makePlan(side,price,atr,equity(),AI.prof,ddScale(),SC_MCAP,mode),margin=Math.floor(pl.margin*100)/100;
   if(margin<1||margin+margin*pl.lev*FEE>T.bal)return 'nicht genug Spielgeld';
   const d=decimals(price),r=v=>+v.toFixed(d);
-  openPos(s,side,price,margin,pl.lev,r(pl.tp),r(pl.sl),false,true);
-  const np=T.pos[T.pos.length-1];np.be=r(pl.be);np.exp=closeT+KWP.tmax(PRO_TF[tf])*TF[tf];np.aiTf=tf;np.sc=1;
+  openPos(s,side,price,margin,pl.lev,pl.tp?r(pl.tp):null,r(pl.sl),false,true);
+  const np=T.pos[T.pos.length-1];aiPosSetup(np,pl,tf,closeT);np.sc=1;
   if(isKr(s))krTick([s]);
-  toast(`KI-Scanner: ${side>0?'Long':'Short'} ${pretty(s)} (${TF_LABEL[tf]}, erwartet ${sign(q,2)} R)`);
+  toast(`KI-Scanner: ${side>0?'Long':'Short'} ${pretty(s)} (${TF_LABEL[tf]}, ${EXIT[mode]}, erwartet ${sign(q,2)} R)`);
   saveAcct();renderPortfolio(true);req();
   return 'eröffnet';
 }
@@ -1602,7 +1627,7 @@ function mkSave(){store.set('scOff',[...SC.off]);store.set('scTfOff',[...SC.tfOf
 function mkOpen(){$('#mk').hidden=false;$('#mkQ').value='';mkRender();setTimeout(()=>$('#mkQ').focus(),30);}
 function mkRender(){
   if($('#mk').hidden)return;
-  const q=$('#mkQ').value.trim().toLowerCase(),en=(PM&&PM.enabled&&PM.enabled[AI.freq])||{},all=scMarkets();
+  const q=$('#mkQ').value.trim().toLowerCase(),en=PM?enOf(PM):{},all=scMarkets();
   const tfs=Object.keys(PRO_TF).filter(tf=>MKG.some(([c])=>en[c+'|'+tf]));
   let h=`<div class="mkrow"><span class="lbl">Zeitrahmen</span><div class="mkchips">${tfs.map(tf=>{const on=!SC.tfOff.has(tf),w=MKG.filter(([c])=>en[c+'|'+tf]).map(x=>x[1].split(' ')[0]).join(', ');
     return `<button class="mkc${on?' on':''}" data-mktf="${tf}">${TF_LABEL[tf]}<small>${w}</small></button>`;}).join('')}</div></div>`;
@@ -1642,8 +1667,8 @@ async function btLoad(s,tf,start,end,run){
   return fillGaps(c.filter(k=>k.t>=start&&k.t+ms<=end),ms);
 }
 async function btJob(s0,tf,from,to,run,m){
-  const key=[s0,tf,from,to].join('|');if(BTA.cache.has(key))return BTA.cache.get(key);
-  const ms=TF[tf],T=KWP.tmax(PRO_TF[tf]),start=from-(KWP.WARM+20)*ms,end=Math.min(Date.now(),to+T*ms);
+  const v=proVar(m),key=[s0,tf,from,to,v,m.at].join('|');if(BTA.cache.has(key))return BTA.cache.get(key);
+  const ms=TF[tf],T=KWP.tmax(PRO_TF[tf]),TX=Math.ceil(T*1.5),start=from-(KWP.WARM+20)*ms,end=Math.min(Date.now(),to+TX*ms);
   const usable=cc=>cc.reduce((a,k,i)=>a+(i>=KWP.WARM&&k.t+ms>=from&&k.t+ms<=to?1:0),0);
   let s=s0,c=await btLoad(s,tf,start,end,run);if(!c)return null;
   const alt=scAlt(s0);
@@ -1651,20 +1676,20 @@ async function btJob(s0,tf,from,to,run,m){
   if(run!==BT.run)return null;
   const res={s,tf,mk:tickOf(s),cls:mcls(s),rows:0,cand:[],bh:null};
   if(c.length>KWP.WARM+5){
-    const {X,atr,o,h,l,c:cl}=proFeats(c,tf,s),minThr=Math.min(...Object.keys(FREQ).map(lv=>thrOf(m,s,tf,lv)));let i0=-1,i1=-1;
+    const {X,atr,o,h,l,c:cl}=proFeats(c,tf,s),minThr=Math.min(...Object.keys(FREQ).map(lv=>thrOf(m,s,tf,lv,v)));let i0=-1,i1=-1;
     for(let i=KWP.WARM;i<c.length;i++){const ct=c[i].t+ms;if(ct<from||ct>to)continue;
       if(i0<0)i0=i;i1=i;res.rows++;
-      const [a,b]=pR(m,X,i),q=Math.max(a,b);if(q<minThr)continue;
+      const g=pSig(m,X,i,v),q=g.q;if(q<minThr)continue;
       let z=0;for(let k=Math.max(0,i-19);k<=i;k++)if(!(c[k].v>0))z++;if(z>=10)continue;     // kaum Handel (wie live)
-      const side=a>=b?1:-1,tr=KWP.simTrade(o,h,l,cl,i,side,atr[i],T);if(!tr)continue;
-      res.cand.push({t:ct,end:c[tr.j].t+ms,q,side,R:tr.R,why:tr.why,s,tf,open:tr.why==='time'&&tr.j<i+T});}
+      const side=g.side,tr=KWP.simTrade(o,h,l,cl,i,side,atr[i],T,g.mode);if(!tr)continue;
+      res.cand.push({t:ct,end:c[tr.j].t+ms,q,side,mode:g.mode,R:tr.R,why:tr.why,s,tf,open:tr.why==='time'&&tr.j<i+KWP.tmaxM(PRO_TF[tf],g.mode)});}
     if(i0>=0&&i1>i0)res.bh=cl[i1]/cl[i0]-1;}
   BTA.cache.set(key,res);if(BTA.cache.size>600)BTA.cache.delete(BTA.cache.keys().next().value);
   return res;
 }
 function btPortfolio(res,m,from){
   const risk=AI_PROF[AI.prof].risk,C=[];
-  for(const r of res)for(const x of r.cand)if(x.q>=thrOf(m,x.s,x.tf))C.push(Object.assign({mk:r.mk,cls:r.cls},x));
+  const v=proVar(m);for(const r of res)for(const x of r.cand)if(x.q>=thrOf(m,x.s,x.tf,AI.freq,v))C.push(Object.assign({mk:r.mk,cls:r.cls},x));
   C.sort((a,b)=>a.t-b.t||b.q-a.q);
   let eq=1,peak=1,dd=0,skip=0,open=[];const busy=new Map(),trades=[],curve=[[from,1]];
   const settle=t=>{open.sort((a,b)=>a.end-b.end);while(open.length&&open[0].end<=t){const p=open.shift();eq+=p.pnl;peak=Math.max(peak,eq);dd=Math.max(dd,1-eq/peak);curve.push([p.end,eq]);}};
@@ -1692,15 +1717,15 @@ async function runBTAll(){
     const bhM=new Map();for(const r of res)if(r.bh!=null&&!bhM.has(r.mk))bhM.set(r.mk,r.bh);const bh=bhM.size?[...bhM.values()].reduce((a,b)=>a+b,0)/bhM.size:0;
     const noData=res.filter(r=>!r.rows),withData=new Set(res.filter(r=>r.rows).map(r=>r.mk));
     BT.all={curve:P.curve,from,to,trades:T_,ret:P.eq-1,bh};
-    const seenEnd=(m.trainEnd||0)*1000,inTrain=from<seenEnd;
-    info.innerHTML=`<b>Portfolio: ${withData.size} Märkte</b> (${res.length-noData.length} Markt-Zeitrahmen mit Daten) · ${dfFull.format(from)} – ${dfFull.format(to)} · Häufigkeit ${FREQ[AI.freq]}, Risiko ${AI_PROF[AI.prof].name} · max. ${SC_MAXPOS} Positionen, davon ${SC_MAXCRYPTO} Krypto<br>`+
-      (inTrain?`<b class="dn">Achtung:</b> <b>Dieser Zeitraum lag (teilweise) in den Trainingsdaten</b> der KI (bis ${dfDate.format(seenEnd)}). Das Ergebnis ist zu optimistisch. Ehrlich sind Zeiträume ab 01.07.2026 und die Halbjahres-Tabelle im KI-Bereich.<br>`:'<b class="up">Ehrlicher Test:</b> Diese Kerzen hat die KI beim Training nie gesehen.<br>')+
+    const seenEnd=(m.dataEnd||m.trainEnd||0)*1000,inTrain=from<seenEnd;
+    info.innerHTML=`<b>Portfolio: ${withData.size} Märkte</b> (${res.length-noData.length} Markt-Zeitrahmen mit Daten) · ${dfFull.format(from)} – ${dfFull.format(to)} · Häufigkeit ${FREQ[AI.freq]}, Risiko ${AI_PROF[AI.prof].name}, Exit ${EXIT[proVar(m)]} · max. ${SC_MAXPOS} Positionen, davon ${SC_MAXCRYPTO} Krypto<br>`+
+      (inTrain?`<b class="dn">Achtung:</b> <b>Dieser Zeitraum lag (teilweise) in den Trainingsdaten</b> der KI (bis ${dfDate.format(seenEnd)}). Das Ergebnis ist zu optimistisch. Ehrlich sind die Halbjahres-Tabelle im KI-Bereich (Walk-Forward) und der Lern-Verlauf, der jedes Modell nach seinem Datenende weiter prüft.<br>`:'<b class="up">Ehrlicher Test:</b> Diese Kerzen hat die KI beim Training nie gesehen.<br>')+
       (noData.length?`<span class="mut">${noData.length} Markt-Zeitrahmen hatten in diesem Zeitraum noch nicht genug Kurse (viele Aktien und Rohstoffe gibt es bei den Datenquellen erst seit 2025/2026) und wurden übersprungen.</span>`:'')+
       (fail.length?`<br><span class="dn">Nicht ladbar: ${esc(fail.slice(0,8).join(', '))}${fail.length>8?' …':''}</span>`:'');
     const cnt=w=>T_.filter(t=>t.why===w).length,openN=T_.filter(t=>t.open).length;
     const st=[['Portfolio-Ergebnis',sign(P.eq*100-100)+' %',P.eq-1],['Ø Kaufen & Halten (alle Märkte)',sign(bh*100)+' %',bh],
       ['Trades · davon Gewinner',`${n} · ${n?pct(wins/n,0):'–'}`],['Ø Ergebnis je Trade',sign(avgR,2)+' R',avgR],
-      ['Ziel · Einstand · Stop · Zeit',`${cnt('tp')} · ${cnt('be')} · ${cnt('sl')} · ${cnt('time')-openN}`],['Max. Verlust vom Hoch',pct(-P.dd),-1],
+      ['Ziel · Trailing · Einstand · Stop · Zeit',`${cnt('tp')} · ${cnt('trail')} · ${cnt('be')} · ${cnt('sl')} · ${cnt('time')-openN}`],['Max. Verlust vom Hoch',pct(-P.dd),-1],
       ['Wegen Limit übersprungen',String(P.skip)],['Am Ende noch offen',`${openN} <small style="font-size:11px;color:var(--muted)">zum letzten Kurs bewertet</small>`]];
     $('#btStats').innerHTML=st.map(([k,v,s])=>`<div><span>${k}</span><b class="${s==null?'':s>=0?'up':'dn'}">${v}</b></div>`).join('');
     // Aufschlüsselung
@@ -1712,7 +1737,7 @@ async function runBTAll(){
     let mh=n?`<div class="btgrid"><div><h5>Nach Marktart</h5><table class="bttab">${head('Art')}<tbody>${byC.map(([k,x])=>row(GL[k]||k,x)).join('')}</tbody></table>
       <h5>Nach Zeitrahmen</h5><table class="bttab">${head('Kerzen')}<tbody>${byTf.sort((a,b)=>PRO_TF[a[0]]-PRO_TF[b[0]]).map(([k,x])=>row(TF_LABEL[k],x)).join('')}</tbody></table></div>
       <div><h5>Beste und schlechteste Märkte</h5><table class="bttab">${head('Markt')}<tbody>${(byM.length<=12?byM:[...byM.slice(0,6),...byM.slice(-6)]).map(([k,x])=>row(esc(k),x)).join('')}</tbody></table></div></div>`:'<p class="note">In diesem Zeitraum hat die KI mit diesen Einstellungen keinen Trade gemacht.</p>';
-    const WHY={tp:'Ziel',be:'Einstand',sl:'Stop',time:'Zeit'};
+    const WHY={tp:'Ziel',be:'Einstand',sl:'Stop',trail:'Trailing',time:'Zeit'};
     if(n)mh+=`<h5>Alle Trades (${n})</h5><div class="bttl"><table class="bttab"><thead><tr><th>Einstieg</th><th>Markt</th><th>Kerzen</th><th>Richtung</th><th>Ausstieg</th><th>Grund</th><th>Ergebnis</th><th>Konto</th></tr></thead><tbody>${
       T_.slice().reverse().map(t=>`<tr><td>${dfFull.format(t.t)}</td><td>${esc(pretty(t.s))}</td><td>${TF_LABEL[t.tf]}</td><td class="${t.side>0?'up':'dn'}">${t.side>0?'Long':'Short'}</td><td>${dfFull.format(t.end)}</td><td>${t.open?'offen':WHY[t.why]}</td><td class="${t.R>=0?'up':'dn'}">${sign(t.R,2)} R</td><td class="${t.pnl>=0?'up':'dn'}">${pc(t.pnl)}</td></tr>`).join('')}</tbody></table></div>`;
     $('#btMore').innerHTML=mh;drawBT();
@@ -1795,34 +1820,55 @@ const GNAME={crypto:'Krypto',stock:'Aktien & ETFs',cmd:'Rohstoffe & Indizes',fx:
 const pc1=v=>sign(v*100,1)+' %';
 /* Ehrliche Ergebnisse: jedes Halbjahr mit einem Modell getestet, das nur die Vergangenheit kannte (Walk-Forward) */
 function wfTable(m,key,title){
-  const rows=(m.wf||[]).filter(r=>r.sets[key]);if(!rows.length)return '';
+  const v=proVar(m),rows=((m.wf||{})[v]||[]).filter(r=>r.sets[key]);if(!rows.length)return '';
   const lv=AI.freq,line=(su,lab)=>su&&su[key]&&su[key][lv]?(v=>`<p class="note"><b>${lab}:</b> mittleres Halbjahr <b class="${v.median>=0?'up':'dn'}">${pc1(v.median)}</b> · ${v.pos} von ${v.n} im Plus · größter Rückgang ${pc1(-v.maxdd)} · Ziel (≥ +10 %, Rückgang &lt; 15 %): <b class="${v.goal?'up':'dn'}">${v.goal?'erreicht':'nicht erreicht'}</b></p>`)(su[key][lv]):'';
   const tr=rows.map(r=>{const x=r.sets[key][lv],d=new Date(r.from*1000);
-    return `<tr${r.hold?' class="cur"':''}><td>${d.getUTCMonth()<6?'1.':'2.'} Hj. ${d.getUTCFullYear()}${r.to*1000>Date.now()?'*':''}</td><td class="${x.ret>=0?'up':'dn'}">${x.trades?pc1(x.ret):'–'}</td><td>${x.trades?pc1(-x.dd):'–'}</td><td>${x.trades}</td><td class="${r.sets[key].bh>=0?'up':'dn'}">${pc1(r.sets[key].bh)}</td></tr>`;}).join('');
-  return `<div class="rtab"><table><thead><tr><th>${esc(title)}</th><th>KI</th><th>Max. DD</th><th>Trades</th><th>Halten</th></tr></thead><tbody>${tr}</tbody></table></div>`+line(m.dev,'Entwicklung 2022–2025')+line(m.hold,'Schlusstest 2026 (hervorgehoben)');
+    return `<tr${r.recent?' class="cur"':''}><td>${d.getUTCMonth()<6?'1.':'2.'} Hj. ${d.getUTCFullYear()}${r.to*1000>Date.now()?'*':''}</td><td class="${x.ret>=0?'up':'dn'}">${x.trades?pc1(x.ret):'–'}</td><td>${x.trades?pc1(-x.dd):'–'}</td><td>${x.trades}</td><td class="${r.sets[key].bh>=0?'up':'dn'}">${pc1(r.sets[key].bh)}</td></tr>`;}).join('');
+  return `<div class="rtab"><table><thead><tr><th>${esc(title)}</th><th>KI</th><th>Max. DD</th><th>Trades</th><th>Halten</th></tr></thead><tbody>${tr}</tbody></table></div>`+line((m.dev||{})[v],'Ältere Halbjahre (zur Auswahl benutzt)')+line((m.recent||{})[v],'Neueste 2 Halbjahre (hervorgehoben, nicht zur Auswahl benutzt)');
 }
+/* Welche Exit-Taktik hat im Walk-Forward wie abgeschnitten? (Portfolio aller freigeschalteten Märkte) */
+function exitCompare(m){
+  if(!m.compare||m.modes.length<2)return '';const lv=AI.freq,cur=proVar(m);
+  const rows=['pbe','trail','run','auto'].filter(k=>m.compare[k]).map(k=>{const d=m.compare[k].dev[lv],r=m.compare[k].recent[lv];
+    return `<tr${k===cur?' class="cur"':''}><td>${EXIT[k]}${k===m.best[lv]?' ★':''}</td><td class="${d&&d.median>=0?'up':'dn'}">${d?pc1(d.median):'–'}</td><td>${d?d.pos+'/'+d.n:'–'}</td><td class="${r&&r.mean>=0?'up':'dn'}">${r?pc1(r.mean):'–'}</td><td>${r?pc1(-r.maxdd):'–'}</td></tr>`;}).join('');
+  return `<section class="ksec"><h4>Exit-Taktiken im Vergleich</h4><div class="rtab"><table><thead><tr><th>Taktik (${FREQ[lv]})</th><th>Ø Hj. älter</th><th>im Plus</th><th>Ø neueste 2</th><th>Max. DD</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="note">„Ø Hj. älter“ = Median der älteren Halbjahre; danach wurde die Taktik ★ gewählt. „Ø neueste 2“ zeigt, wie die Wahl auf den zwei neuesten Halbjahren abschneidet, die für die Wahl nicht benutzt wurden.</p></section>`;}
+/* Lern-Verlauf: jedes Nachtraining (automatisch, jede Woche) und wie das vorige Modell danach live abgeschnitten hat */
+let LRN=null,LRNp=null;
+function getLearn(){if(!LRNp)LRNp=fetch('models/lernen.json',{cache:'no-cache'}).then(r=>r.ok?r.json():{runs:[]}).catch(()=>({runs:[]})).then(j=>{LRN=j;renderAI();return j;});return LRNp;}
+function learnHtml(m){
+  if(!LRN){getLearn();return '';}const runs=(LRN.runs||[]).slice().reverse();
+  let h=`<section class="ksec"><h4>Dazulernen</h4><p class="note">Die KI wird jede Woche automatisch mit allen neuen Kerzen nachtrainiert (GitHub, ohne deinen PC). Ein neues Modell wird nur übernommen, wenn es im Walk-Forward die Mindestregeln erfüllt; sonst bleibt das alte. Jedes Modell wird danach auf den Kursen <b>nach</b> seinem Datenende weiter geprüft. Das ist der ehrlichste Test.</p>`;
+  if(!runs.length)return h+`<p class="note">Noch kein Nachtraining gelaufen. Aktuelles Modell: Kurse bis ${dfDate.format(m.dataEnd*1000)}.</p></section>`;
+  h+=`<div class="rtab"><table><thead><tr><th>Training</th><th>Kurse bis</th><th>Übernommen</th><th>Vorgänger danach</th></tr></thead><tbody>${runs.slice(0,12).map(r=>{const f=r.fwd;
+    return `<tr><td>${dfDate.format(r.at*1000)}</td><td>${dfDate.format(r.dataEnd*1000)}</td><td class="${r.deployed?'up':'dn'}" title="${esc(r.why||'')}">${r.deployed?'ja':'nein'}</td><td class="${f?(f.ret>=0?'up':'dn'):''}">${f?`${pc1(f.ret)} <small>${f.trades} Tr., Halten ${pc1(f.bh)}</small>`:'–'}</td></tr>`;}).join('')}</tbody></table></div>
+    <p class="note">„Vorgänger danach“: Ergebnis des davor aktiven Modells (Selten, Portfolio) auf Kursen, die es nie gesehen hatte.</p></section>`;
+  return h;}
 function modelReport(m){
   const tf=S.interval,g=grp(S.symbol,tf),cls=mcls(S.symbol),mk=m.markets||{};
   let h=`<section class="ksec"><h4>Ehrlicher Test je Halbjahr</h4>
-    <p class="note">Walk-Forward: Für jedes Halbjahr wurde die KI nur mit Daten <b>davor</b> trainiert und dann auf dem Halbjahr getestet. Portfolio aller Märkte der Gruppe, ${pct(AI_PROF.normal.risk,0)} Risiko je Trade, Gebühren und Slippage eingerechnet, Häufigkeit „${FREQ[AI.freq]}“. Verbessert wurde die KI nur anhand von 2022–2025; 2026 blieb bis zum Schluss verborgen und ist der ehrlichste Test.</p>`;
+    <p class="note">Walk-Forward: Für jedes Halbjahr wurde die KI nur mit Daten <b>davor</b> trainiert und dann auf dem Halbjahr getestet. Portfolio aller Märkte der Gruppe, ${pct(AI_PROF.normal.risk,0)} Risiko je Trade, Gebühren und Slippage eingerechnet, Häufigkeit „${FREQ[AI.freq]}“, Exit „${EXIT[proVar(m)]}“. Taktik und Märkte wurden nur mit den älteren Halbjahren ausgewählt; die zwei neuesten sind der ehrlichste Test.</p>`;
   h+=wfTable(m,g,`${GNAME[cls]} ${TF_LABEL[tf]}`);
   if(cls==='crypto')h+=wfTable(m,'crypto|15m-4h','Krypto 15m–4h');
   h+=wfTable(m,'alle','Alle freigeschalteten Märkte (Portfolio)');
   h+=`<p class="note">* Halbjahr läuft noch. Halten = gleichgewichteter Kauf aller Märkte der Gruppe.</p></section>`;
-  h+=`<section class="ksec"><h4>Modell</h4><p class="note">Profi-KI: zwei Gradient-Boosting-Modelle (Long und Short) mit ${m.long.trees.length} + ${m.short.trees.length} Bäumen und ${KWP.F} Merkmalen. Sie schätzen den Gewinn eines kompletten Trades in R (Vielfache des Risikos) nach Kosten. Training mit ${fmtN(m.rows)} Kerzen aus ${mk.crypto||0} Kryptos, ${mk.stock||0} Aktien/ETFs, ${mk.cmd||0} Rohstoffen/Indizes und ${mk.fx||0} Forex-Paaren (2021–${new Date(m.trainEnd*1000).getUTCFullYear()}).</p></section>`;
+  h+=exitCompare(m)+learnHtml(m);
+  const nT=m.modes.reduce((a,k)=>a+m.models[k].long.trees.length+m.models[k].short.trees.length,0);
+  h+=`<section class="ksec"><h4>Modell</h4><p class="note">Profi-KI: ${m.modes.length*2} Gradient-Boosting-Modelle (Long und Short je Exit-Taktik) mit zusammen ${nT} Bäumen und ${KWP.F} Merkmalen. Sie schätzen den Gewinn eines kompletten Trades in R (Vielfache des Risikos) nach Kosten. Training mit ${fmtN(m.rows)} Kerzen aus ${mk.crypto||0} Kryptos, ${mk.stock||0} Aktien/ETFs, ${mk.cmd||0} Rohstoffen/Indizes und ${mk.fx||0} Forex-Paaren, Kurse bis ${dfDate.format(m.dataEnd*1000)}${m.at?`, trainiert am ${dfDate.format(m.at*1000)}`:''}.</p></section>`;
   return h;
 }
 function planHtml(p){
   const P=AI.plan,q=isKr(S.symbol)?'USD':'USDT';
-  if(!P)return `<section class="ksec"><h4>Trade-Vorschlag</h4><p class="note">${p&&p.quiet?'Kein Vorschlag – gerade kaum Handel (Börse geschlossen?).':AI.model&&AI.model.thr>50?`Die KI handelt auf ${GNAME[mcls(S.symbol)]} mit ${TF_LABEL[S.interval]}-Kerzen nicht: In den Tests 2022–2025 hat sie hier bei Häufigkeit „${FREQ[AI.freq]}“ kein Geld verdient.`:`Kein Vorschlag – kein Setup mit genug erwartetem Gewinn (Schwelle ${sign(AI.model?AI.model.thr:0,2)} R für „${FREQ[AI.freq]}“). Profis warten meistens.`}</p></section>`;
+  if(!P)return `<section class="ksec"><h4>Trade-Vorschlag</h4><p class="note">${p&&p.quiet?'Kein Vorschlag – gerade kaum Handel (Börse geschlossen?).':AI.model&&AI.model.thr>50?`Die KI handelt auf ${GNAME[mcls(S.symbol)]} mit ${TF_LABEL[S.interval]}-Kerzen nicht: In den älteren Test-Halbjahren hat sie hier bei Häufigkeit „${FREQ[AI.freq]}“ mit der Taktik „${EXIT[proVar(AI.model.m)]}“ kein Geld verdient.`:`Kein Vorschlag – kein Setup mit genug erwartetem Gewinn (Schwelle ${sign(AI.model?AI.model.thr:0,2)} R für „${FREQ[AI.freq]}“). Profis warten meistens.`}</p></section>`;
   const L=P.side>0,dp=decimals(P.price),mine=T.pos.some(x=>x.ai&&x.sym===S.symbol),pc=v=>(v*100).toFixed(2).replace('.',',')+' %';
   return `<section class="ksec"><h4>Trade-Vorschlag</h4>
     ${kv([['Richtung',`${L?'Long':'Short'} · ${P.lev}x`,L?'up':'dn'],['Einstieg (Market)',fmt(P.price,dp)],
-      ['Stop-Loss',`${fmt(P.sl,dp)} <small>${L?'−':'+'}${pc(P.dSl)}</small>`,'dn'],['Teilgewinn (50 %)',`${fmt(P.be,dp)} <small>danach Stop auf Einstand</small>`,'up'],
-      ['Ziel (Rest)',`${fmt(P.tp,dp)} <small>${L?'+':'−'}${pc(P.dTp)}</small>`,'up'],
+      ['Exit-Taktik',EXIT[P.mode]],['Stop-Loss',`${fmt(P.sl,dp)} <small>${L?'−':'+'}${pc(P.dSl)}</small>`,'dn'],
+      P.part?['Teilgewinn ('+P.part*100+' %)',`${fmt(P.be,dp)} <small>danach Stop auf Einstand</small>`,'up']:['Stop auf Einstand ab',`${fmt(P.be,dp)} <small>+1 R</small>`,'up'],
+      P.tp?['Ziel (Rest)',`${fmt(P.tp,dp)} <small>${L?'+':'−'}${pc(P.dTp)}</small>`,'up']:['Trailing-Stop',`${fmt(P.trd,dp)} <small>Abstand zum besten Kurs, kein festes Ziel</small>`,'up'],
       ['Einsatz',`${money(P.margin)} ${q}`],['Größe',`${fmtQty(P.qty)} ${esc(base(S.symbol))}`],
-      ['Risiko bis Stop',`−${money(P.risk)} <small>${pct(P.riskPct,1)}</small>`,'dn'],['Gewinn wenn alles aufgeht',`+${money(P.gain)}`,'up'],
-      ['Liquidation',fmt(P.liq,dp)],['Max. Haltedauer',fmtDur(KWP.tmax(PRO_TF[S.interval])*TF[S.interval])]])}
+      ['Risiko bis Stop',`−${money(P.risk)} <small>${pct(P.riskPct,1)}</small>`,'dn'],P.gain!=null?['Gewinn wenn alles aufgeht',`+${money(P.gain)}`,'up']:['Gewinn','offen – der Trailing-Stop lässt Gewinner laufen','up'],
+      ['Liquidation',fmt(P.liq,dp)],['Max. Haltedauer',fmtDur(KWP.tmaxM(PRO_TF[S.interval],P.mode)*TF[S.interval])]])}
     <div class="two" style="margin-top:8px"><button id="aiExec" class="${L?'bL':'bS'}"${mine?' disabled':''}>${mine?'Position offen':(L?'Long':'Short')+' ausführen'}</button><button id="aiTicket" class="bN">Anpassen</button></div></section>`;
 }
 function renderAI(){
@@ -1839,7 +1885,7 @@ function renderAI(){
   if(p&&M&&AI.state!=='loading'){
     const st=p.sig>0?'long':p.sig<0?'short':'flat',word=p.sig>0?'LONG':p.sig<0?'SHORT':'WARTEN',mx=Math.max(.6,Math.abs(p.rl),Math.abs(p.rs),M.thr<50?M.thr*1.3:0),bp=v=>clamp01(.5+v/(2*mx))*100;
     h+=`<section class="ksec"><div class="khead"><span>${esc(pretty(S.symbol))} · ${TF_LABEL[S.interval]}</span><span class="pill ${st}">${word}</span></div>
-      <div class="prob"><b>${sign(p.q,2)} R</b><span>erwarteter Gewinn des besten Trades (${p.side>0?'Long':'Short'}) nach Kosten, in Vielfachen des Risikos</span></div>
+      <div class="prob"><b>${sign(p.q,2)} R</b><span>erwarteter Gewinn des besten Trades (${p.side>0?'Long':'Short'}, Exit: ${EXIT[p.mode]}) nach Kosten, in Vielfachen des Risikos</span></div>
       <div class="pbar">${M.thr>50?'':`<em style="left:${bp(M.thr)}%"></em>`}<i style="left:${bp(p.q)}%"></i></div>
       <div class="pax"><span>0 R</span><span>${M.thr>50?'hier kein Handel':'Signal ab '+sign(M.thr,2)+' R'}</span></div>
       ${kv([['Long',sign(p.rl,2)+' R',p.rl>=0?'up':'dn'],['Short',sign(p.rs,2)+' R',p.rs>=0?'up':'dn'],['News ('+AI.newsRel+' relevant)',sign(AI.newsScore),AI.newsScore>=0?'up':'dn'],...(aiStock(S.symbol)?[]:[['Fear & Greed',AI.fng?AI.fng.v+' '+esc(AI.fng.c):'–']])])}
@@ -1850,7 +1896,9 @@ function renderAI(){
   h+=`<section class="ksec"><h4>Einstellungen</h4>
     <div class="krow"><span>Handelshäufigkeit</span>${seg('freq',Object.entries(FREQ),AI.freq)}</div>
     <div class="krow"><span>Risiko je Trade</span>${seg('prof',Object.entries(AI_PROF).map(([k,v])=>[k,v.name]),AI.prof)}</div>
-    <label class="tgl"><input type="checkbox" id="aiAuto"${AI.auto?' checked':''}><i></i><span>Automatisch handeln<small>Die KI eröffnet Trades selbst, nimmt bei +1 R die Hälfte Gewinn mit, zieht den Stop auf Einstand und schließt spätestens nach dem Zeitlimit (Spielgeld, nur im KI-Modus).</small></span></label>
+    ${M&&M.m&&M.m.modes.length>1?`<div class="krow"><span>Exit-Taktik</span><select id="aiExit">${['best',...(M.m.th.auto?['auto']:[]),...M.m.modes].map(k=>`<option value="${k}"${AI.exit===k?' selected':''}>${k==='best'?EXIT.best+' ('+EXIT[M.m.best[AI.freq]]+')':EXIT[k]}</option>`).join('')}</select></div>
+    <p class="note">${esc(EXIT[proVar(M.m)])}: ${EXIT_LONG[proVar(M.m)]}.${AI.exit==='best'?' Gewählt, weil sie in den älteren Test-Halbjahren bei „'+FREQ[AI.freq]+'“ am meisten verdient hat.':''}</p>`:''}
+    <label class="tgl"><input type="checkbox" id="aiAuto"${AI.auto?' checked':''}><i></i><span>Automatisch handeln<small>Die KI eröffnet Trades selbst und managt sie mit der gewählten Exit-Taktik (Teilgewinn, Stop auf Einstand, Trailing-Stop), spätestens nach dem Zeitlimit schließt sie (Spielgeld, nur im KI-Modus).</small></span></label>
     <label class="tgl"><input type="checkbox" id="aiShow"${AI.show?' checked':''}><i></i><span>Signale im Chart</span></label>
     <p class="note">${FREQ[AI.freq]}: ${AI.freq==='selten'?'nur die besten ~1,5 % der Setups':AI.freq==='mittel'?'die besten ~5 % der Setups':'die besten ~12 % der Setups'}, immer nur mit positivem erwarteten Gewinn. ${AI_PROF[AI.prof].name}: ${pct(AI_PROF[AI.prof].risk,1)} des Kontos Risiko je Trade (halbiert, solange das Konto über 10 % unter seinem Hoch liegt), max. ${AI_PROF[AI.prof].maxLev}x Hebel.</p>
     ${aiH.length||open?`<p class="note">KI-Trades: ${aiH.length} geschlossen, ${open} offen · Ergebnis <b class="${aiPnl>=0?'up':'dn'}">${sign(aiPnl)} USDT</b></p>`:''}</section>`;
@@ -1871,6 +1919,7 @@ function renderAI(){
 $('#ai').addEventListener('change',e=>{
   if(e.target.id==='scOn'){scSet(e.target.checked);return;}
   if(e.target.id==='scCur'){const t=tickOf(S.symbol);e.target.checked?SC.off.delete(t):SC.off.add(t);mkSave();toast(`KI-Handel auf ${t} ${e.target.checked?'an':'aus'}`);return;}
+  if(e.target.id==='aiExit'){AI.exit=e.target.value;store.set('aiExit',AI.exit);SC.done={};aiReset();aiTrain();toast('Exit-Taktik: '+EXIT[AI.exit]);return;}
   if(e.target.id==='aiShow'){AI.show=e.target.checked;store.set('aiShow',AI.show);req();}
   if(e.target.id==='aiAuto'){AI.auto=e.target.checked;store.set('aiAuto',AI.auto);toast(AI.auto?`Automatisches Handeln an (Risiko ${AI_PROF[AI.prof].name}, Häufigkeit ${FREQ[AI.freq]})`:'Automatisches Handeln aus');if(AI.auto&&AI.pred)aiAutoTrade(AI.pred.sig);}
 });
@@ -1944,7 +1993,7 @@ async function runBT(){
         :'<b class="up">Ehrlicher Test:</b> Diese Kerzen hat die KI beim Training nie gesehen.');
     const st2=[['KI-Trades ('+FREQ[AI.freq]+', Risiko '+AI_PROF[AI.prof].name+')',sign(r.strat*100)+' %',r.strat],['Nur Kaufen & Halten',sign(r.bh*100)+' %',r.bh],
       ['Trades · davon Gewinner',`${r.trades} · ${r.trades?pct(r.wins/r.trades,0):'–'}`],['Ø Ergebnis je Trade',sign(r.avgR,2)+' R',r.avgR],
-      ['Ziel · Einstand · Stop · Zeit',`${r.nTp} · ${r.nBe} · ${r.nSl} · ${r.nTime}`],['Ø Hebel',r.trades?r.avgLev.toFixed(1).replace('.',',')+'x':'–'],
+      ['Ziel · Trailing · Einstand · Stop · Zeit',`${r.nTp} · ${r.nTrail} · ${r.nBe} · ${r.nSl} · ${r.nTime}`],['Exit-Taktik',r.modeCnt.length?r.modeCnt.map(([k,n])=>`${EXIT[k]} ${n}`).join(' · '):EXIT[proVar(m)]],['Ø Hebel',r.trades?r.avgLev.toFixed(1).replace('.',',')+'x':'–'],
       ['Max. Verlust vom Hoch',pct(-r.dd),-1],['Signal-Schwelle',r.thr>50?'hier kein Handel':sign(r.thr,2)+' R'],['Getestete Kerzen',r.n.toLocaleString('de-DE')]];
     $('#btStats').innerHTML=st2.map(([k,v,s])=>`<div><span>${k}</span><b class="${s==null?'':s>=0?'up':'dn'}">${v}</b></div>`).join('');
     drawBT();
